@@ -226,7 +226,9 @@
                         <span class="badge bg-success bg-opacity-10 text-success small">Real-Time Data</span>
                     </div>
                     <div class="card-body p-4">
-                        <canvas id="teacherTrendChart" height="240"></canvas>
+                        <div style="position: relative; height: 260px; width: 100%;">
+                            <canvas id="teacherTrendChart"></canvas>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -238,7 +240,9 @@
                         </h5>
                     </div>
                     <div class="card-body p-4 d-flex align-items-center justify-content-center">
-                        <canvas id="teacherDistChart" height="240"></canvas>
+                        <div style="position: relative; height: 260px; width: 100%;">
+                            <canvas id="teacherDistChart"></canvas>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -252,7 +256,9 @@
                         <span class="badge bg-primary bg-opacity-10 text-primary small">Live Analytics</span>
                     </div>
                     <div class="card-body p-4">
-                        <canvas id="studentPerformanceChart" height="240"></canvas>
+                        <div style="position: relative; height: 260px; width: 100%;">
+                            <canvas id="studentPerformanceChart"></canvas>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -264,7 +270,9 @@
                         </h5>
                     </div>
                     <div class="card-body p-4 d-flex flex-column align-items-center justify-content-center">
-                        <canvas id="studentAttendanceDoughnut" height="200"></canvas>
+                        <div style="position: relative; height: 200px; width: 100%;">
+                            <canvas id="studentAttendanceDoughnut"></canvas>
+                        </div>
                         <div class="text-center mt-3">
                             <span class="badge {% if attendance_pct >= 75 %}bg-success{% else %}bg-danger{% endif %} fs-6 px-3 py-1">
                                 {{ attendance_pct }}% Attendance
