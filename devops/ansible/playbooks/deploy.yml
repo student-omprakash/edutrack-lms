@@ -27,13 +27,6 @@
   become: true                 # Run as root (sudo) — needed for apt, systemctl, etc.
   gather_facts: true           # Collect info about the server (OS, CPU, etc.)
 
-  vars_prompt:
-    # Ansible will ask for these values when you run the playbook
-    - name: secret_key
-      prompt: "Enter Django SECRET_KEY (or press Enter to generate)"
-      private: true            # Hides input (like a password prompt)
-      default: ""
-
   pre_tasks:
     # Run these before the main roles — just sanity checks
     - name: "Check connection to server"
