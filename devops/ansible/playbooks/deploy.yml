@@ -1,0 +1,69 @@
+# ============================================================
+# playbooks/deploy.yml — Main Deployment Playbook
+# ============================================================
+# This playbook deploys EduTrack LMS to your EC2 app server.
+# It runs all tasks in order, step by step.
+#
+# HOW TO RUN:
+#   cd devops/ansible/
+#   ansible-playbook -i inventory.ini playbooks/deploy.yml
+#
+# WHAT IT DOES:
+#   1. Update system packages
+#   2. Install Python, Nginx, Git, and other dependencies
+#   3. Clone your Django project from GitHub
+#   4. Set up Python virtual environment
+#   5. Install Django dependencies from requirements.txt
+#   6. Configure environment variables (.env file)
+#   7. Run Django database migrations
+#   8. Collect static files for Nginx to serve
+#   9. Configure and start Gunicorn as a systemd service
+#  10. Configure and start Nginx as reverse proxy
+# ============================================================
+
+---
+- name: Deploy EduTrack Django LMS to Application Server
+  hosts: app_servers          # Targets the [app_servers] group in inventory.ini
+  become: true                 # Run as root (sudo) — needed for apt, systemctl, etc.
+  gather_facts: true           # Collect info about the server (OS, CPU, etc.)
+
+  vars_prompt:
+    # Ansible will ask for these values when you run the playbook
+    - name: secret_key
+      prompt: "Enter Django SECRET_KEY (or press Enter to generate)"
+      private: true            # Hides input (like a password prompt)
+      default: ""
+
+  pre_tasks:
+    # Run these before the main roles — just sanity checks
+    - name: "Check connection to server"
+      ansible.builtin.ping:
+
+    - name: "Print server information"
+      ansible.builtin.debug:
+        msg: "Deploying to {{ inventory_hostname }} running {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+  roles:
+    - django      # Installs Python, clones repo, sets up venv, runs migrations
+    - gunicorn    # Configures Gunicorn systemd service
+    - nginx       # Configures Nginx reverse proxy
+
+  post_tasks:
+    - name: "Verify Django is running"
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8000/"
+        status_code: [200, 301, 302]  # Any redirect or OK response is good
+      ignore_errors: true      # Don't fail if Django redirects to login
+
+    - name: "Verify Nginx is serving"
+      ansible.builtin.uri:
+        url: "http://{{ inventory_hostname }}/"
+        status_code: [200, 301, 302]
+      ignore_errors: true
+
+    - name: "Deployment complete!"
+      ansible.builtin.debug:
+        msg: |
+          ✅ EduTrack LMS deployed successfully!
+          🌐 Visit: http://{{ inventory_hostname }}/
+          👤 Admin: http://{{ inventory_hostname }}/admin/

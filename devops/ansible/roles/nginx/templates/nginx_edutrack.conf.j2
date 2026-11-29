@@ -1,0 +1,59 @@
+# ============================================================
+# roles/nginx/templates/nginx_edutrack.conf.j2
+# ============================================================
+# Nginx site configuration for EduTrack LMS.
+#
+# HOW IT WORKS:
+#   1. Nginx listens on port 80 (internet traffic)
+#   2. For /static/ URLs → serve files from staticfiles/ directly
+#   3. For /media/ URLs  → serve files from media/ directly
+#   4. For everything else → forward to Gunicorn on port 8000
+#
+# This is called a "reverse proxy" setup.
+# ============================================================
+
+server {
+    listen 80;
+    listen [::]:80;             # Also listen on IPv6
+
+    # Accept any hostname or IP address
+    server_name {{ server_name }};
+
+    # Maximum file upload size (for assignment submissions)
+    client_max_body_size 20M;
+
+    # ── Static Files ────────────────────────────────────────
+    # Nginx serves these directly (fast!) instead of through Django
+    location /static/ {
+        alias {{ app_dir }}/staticfiles/;    # From collectstatic output
+        expires 30d;                          # Cache in browser for 30 days
+        add_header Cache-Control "public, immutable";
+    }
+
+    # ── Media Files (User Uploads) ──────────────────────────
+    location /media/ {
+        alias {{ app_dir }}/media/;
+        expires 7d;
+    }
+
+    # ── Django App (Everything Else) ────────────────────────
+    location / {
+        # Pass request to Gunicorn running on localhost:8000
+        proxy_pass http://127.0.0.1:8000;
+
+        # Required headers so Django knows the real client IP
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Timeout settings
+        proxy_connect_timeout 60s;
+        proxy_read_timeout    60s;
+        proxy_send_timeout    60s;
+    }
+
+    # ── Logging ─────────────────────────────────────────────
+    access_log /var/log/nginx/edutrack_access.log;
+    error_log  /var/log/nginx/edutrack_error.log;
+}

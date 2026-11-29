@@ -1,0 +1,15 @@
+# ============================================================
+# inventory.ini.example — Ansible Inventory Template
+# ============================================================
+# Copy this to inventory.ini and replace with your EC2 IPs:
+#   cp inventory.ini.example inventory.ini
+# ============================================================
+
+[app_servers]
+APP_SERVER_IP ansible_ssh_private_key_file=~/.ssh/YOUR_KEY_NAME.pem ansible_user=ubuntu
+
+[monitoring_servers]
+MONITORING_SERVER_IP ansible_ssh_private_key_file=~/.ssh/YOUR_KEY_NAME.pem ansible_user=ubuntu
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3

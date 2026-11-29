@@ -1,0 +1,276 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ course.title }} — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <!-- Breadcrumb -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+      <li class="breadcrumb-item"><a href="{% url 'courses:course_list' %}" class="text-decoration-none">Courses</a></li>
+      <li class="breadcrumb-item active">{{ course.title }}</li>
+    </ol>
+  </nav>
+
+  <!-- Course Header -->
+  <div class="card border-0 shadow-sm mb-4" style="border-radius:16px;overflow:hidden;">
+    <div class="row g-0">
+      <div class="col-md-4">
+        {% if course.thumbnail %}
+          <img src="{{ course.thumbnail.url }}" class="img-fluid h-100 w-100" alt="{{ course.title }}"
+               style="object-fit:cover;min-height:260px;">
+        {% else %}
+          <div class="d-flex align-items-center justify-content-center h-100 w-100"
+               style="min-height:260px;background:linear-gradient(135deg,#4f46e5 0%,#06b6d4 100%);">
+            <i class="fa-solid fa-graduation-cap text-white" style="font-size:5rem;"></i>
+          </div>
+        {% endif %}
+      </div>
+      <div class="col-md-8">
+        <div class="card-body p-4 p-lg-5">
+          <h2 class="fw-bold mb-2">{{ course.title }}</h2>
+          <p class="text-muted mb-4">{{ course.description }}</p>
+          <div class="d-flex flex-wrap gap-3 mb-4">
+            <span class="text-muted"><i class="fa-solid fa-user-tie me-1 text-primary"></i>
+              <strong>{{ course.teacher.get_full_name|default:course.teacher.username }}</strong>
+            </span>
+            <span class="text-muted" id="enrolledCountSpan"><i class="fa-solid fa-users me-1 text-info"></i>
+              <strong id="enrolledCount">{{ course.enrollments.count }}</strong> Enrolled
+            </span>
+            <span class="text-muted"><i class="fa-solid fa-book-bookmark me-1 text-success"></i>
+              <strong>{{ lessons.count }}</strong> Lesson{{ lessons.count|pluralize }}
+            </span>
+            <span class="text-muted"><i class="fa-solid fa-calendar me-1 text-secondary"></i>
+              {{ course.created_at|date:"M d, Y" }}
+            </span>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="d-flex flex-wrap gap-2" id="actionBtnArea">
+            {% if user.is_authenticated %}
+              {% if user == course.teacher %}
+                <a href="{% url 'courses:edit_course' course.pk %}" class="btn btn-warning fw-semibold">
+                  <i class="fa-solid fa-pen-to-square me-1"></i> Edit Course
+                </a>
+                <a href="{% url 'courses:add_lesson' course.pk %}" class="btn btn-success fw-semibold">
+                  <i class="fa-solid fa-plus me-1"></i> Add Lesson
+                </a>
+                <a href="{% url 'assignments:assignment_create' course.pk %}" class="btn btn-outline-primary fw-semibold">
+                  <i class="fa-solid fa-file-circle-plus me-1"></i> Add Assignment
+                </a>
+                <a href="{% url 'quizzes:quiz_create' course.pk %}" class="btn btn-outline-info fw-semibold">
+                  <i class="fa-solid fa-circle-question me-1"></i> Add Quiz
+                </a>
+                <a href="{% url 'courses:delete_course' course.pk %}" class="btn btn-outline-danger fw-semibold">
+                  <i class="fa-solid fa-trash me-1"></i> Delete
+                </a>
+              {% elif is_enrolled %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 px-3 py-2 fw-bold">
+                  <i class="fa-solid fa-circle-check me-1"></i> Currently Enrolled
+                </span>
+              {% else %}
+                <button type="button" class="btn btn-primary btn-lg shadow-sm" id="ajaxEnrollBtn" onclick="handleAjaxEnroll({{ course.pk }})">
+                  <i class="fa-solid fa-user-plus me-1"></i> Enroll Now &mdash; Free
+                </button>
+              {% endif %}
+            {% else %}
+              <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="btn btn-primary btn-lg">
+                <i class="fa-solid fa-right-to-bracket me-1"></i> Sign In to Enroll
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress Bar (enrolled students) -->
+  <div class="card border-0 shadow-sm mb-4 p-4 {% if not is_enrolled or user.is_teacher %}d-none{% endif %}" id="studentProgressCard" style="border-radius:16px;">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h6 class="mb-0 fw-bold"><i class="fa-solid fa-chart-line me-2 text-primary"></i>Your Real-Time Progress</h6>
+      <span class="badge bg-primary fs-6" id="progressBadge">{{ progress }}%</span>
+    </div>
+    <div class="progress" style="height:12px;border-radius:8px;">
+      <div class="progress-bar bg-success" id="progressBar"
+           role="progressbar" style="width: {{ progress }}%"
+           aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100">
+      </div>
+    </div>
+    <small class="text-muted mt-2 d-block" id="progressSummaryText">
+      <span id="completedCount">{{ completed_lessons|length }}</span> of {{ lessons.count }} lessons completed
+    </small>
+  </div>
+
+  <!-- Lessons Section -->
+  <div class="card border-0 shadow-sm" style="border-radius:16px;overflow:hidden;">
+    <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center">
+      <h5 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-list-ol me-2 text-primary"></i>Course Syllabus &amp; Lessons</h5>
+      {% if user == course.teacher %}
+        <a href="{% url 'courses:add_lesson' course.pk %}" class="btn btn-sm btn-outline-primary">
+          <i class="fa-solid fa-plus me-1"></i> New Lesson
+        </a>
+      {% endif %}
+    </div>
+
+    {% if lessons %}
+      <div class="accordion accordion-flush" id="lessonsAccordion">
+        {% for lesson in lessons %}
+          <div class="accordion-item border-bottom">
+            <h2 class="accordion-header" id="heading{{ lesson.pk }}">
+              <button class="accordion-button {% if not forloop.first %}collapsed{% endif %} d-flex justify-content-between align-items-center"
+                      type="button" data-bs-toggle="collapse"
+                      data-bs-target="#collapse{{ lesson.pk }}"
+                      aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}">
+                <div class="d-flex align-items-center gap-3">
+                  <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3">{{ lesson.order }}</span>
+                  <span class="fw-semibold text-dark">{{ lesson.title }}</span>
+                  <span id="lessonBadge_{{ lesson.pk }}" class="badge bg-success {% if lesson.pk not in completed_lessons %}d-none{% endif %}">
+                    <i class="fa-solid fa-circle-check me-1"></i> Done
+                  </span>
+                </div>
+              </button>
+            </h2>
+            <div id="collapse{{ lesson.pk }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}"
+                 aria-labelledby="heading{{ lesson.pk }}" data-bs-parent="#lessonsAccordion">
+              <div class="accordion-body p-4">
+                <p class="text-secondary leading-relaxed">{{ lesson.content }}</p>
+
+                {% if lesson.video_url %}
+                  <div class="my-3">
+                    <a href="{{ lesson.video_url }}" target="_blank" class="btn btn-outline-danger btn-sm">
+                      <i class="fa-brands fa-youtube me-1"></i> Watch Video Lecture
+                    </a>
+                  </div>
+                {% endif %}
+
+                <!-- Dynamic Real-Time Mark Complete Button -->
+                {% if user.is_authenticated and not user.is_teacher %}
+                  <div class="mt-3 pt-3 border-top d-flex align-items-center gap-3" id="lessonActionArea_{{ lesson.pk }}">
+                    <button type="button" class="btn btn-sm {% if lesson.pk in completed_lessons %}btn-outline-secondary{% else %}btn-outline-success{% endif %}"
+                            id="lessonToggleBtn_{{ lesson.pk }}" onclick="handleToggleLesson({{ lesson.pk }})">
+                      <i class="fa-solid {% if lesson.pk in completed_lessons %}fa-rotate-left text-warning{% else %}fa-check-double text-success{% endif %} me-1"></i>
+                      <span id="lessonBtnText_{{ lesson.pk }}">
+                        {% if lesson.pk in completed_lessons %}Mark Incomplete{% else %}Mark as Complete{% endif %}
+                      </span>
+                    </button>
+                    <small class="text-muted" id="lessonStatusMsg_{{ lesson.pk }}">
+                      {% if lesson.pk in completed_lessons %}Completed on this device{% endif %}
+                    </small>
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-center py-5">
+        <i class="fa-solid fa-book-open text-muted opacity-50 display-3 mb-3"></i>
+        <h5 class="text-muted">No lessons published yet.</h5>
+        {% if user == course.teacher %}
+          <a href="{% url 'courses:add_lesson' course.pk %}" class="btn btn-primary mt-2">
+            <i class="fa-solid fa-plus me-1"></i> Add First Lesson
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// 1. Dynamic AJAX Enrollment
+function handleAjaxEnroll(courseId) {
+  const btn = document.getElementById('ajaxEnrollBtn');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Enrolling...`;
+
+  fetch(`/courses/api/enroll/${courseId}/`, {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': getCookie('csrftoken'),
+      'Content-Type': 'application/json'
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      showToast('Enrollment Successful!', data.message, 'success');
+      document.getElementById('actionBtnArea').innerHTML = `
+        <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 px-3 py-2 fw-bold animate__animated animate__fadeIn">
+          <i class="fa-solid fa-circle-check me-1"></i> Currently Enrolled
+        </span>`;
+      document.getElementById('enrolledCount').textContent = data.total_enrolled;
+      document.getElementById('studentProgressCard').classList.remove('d-none');
+    } else {
+      showToast('Enrollment Alert', data.message, 'warning');
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-solid fa-user-plus me-1"></i> Enroll Now &mdash; Free`;
+    }
+  })
+  .catch(err => {
+    console.error(err);
+    showToast('Error', 'Could not complete enrollment. Please refresh.', 'danger');
+    btn.disabled = false;
+  });
+}
+
+// 2. Dynamic AJAX Lesson Completion Toggle
+function handleToggleLesson(lessonId) {
+  const btn = document.getElementById(`lessonToggleBtn_${lessonId}`);
+  const btnText = document.getElementById(`lessonBtnText_${lessonId}`);
+  const badge = document.getElementById(`lessonBadge_${lessonId}`);
+  const msg = document.getElementById(`lessonStatusMsg_${lessonId}`);
+
+  btn.disabled = true;
+
+  fetch(`/courses/api/lesson/${lessonId}/toggle/`, {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': getCookie('csrftoken'),
+      'Content-Type': 'application/json'
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    btn.disabled = false;
+    if (data.success) {
+      showToast('Lesson Updated', data.message, data.completed ? 'success' : 'info');
+
+      // Update progress bar
+      const bar = document.getElementById('progressBar');
+      const progressBadge = document.getElementById('progressBadge');
+      const completedCount = document.getElementById('completedCount');
+
+      if (bar) bar.style.width = data.progress_pct + '%';
+      if (progressBadge) progressBadge.textContent = data.progress_pct + '%';
+      if (completedCount) completedCount.textContent = data.completed_count;
+
+      // Update button & badge UI
+      if (data.completed) {
+        badge.classList.remove('d-none');
+        btnText.textContent = 'Mark Incomplete';
+        btn.className = 'btn btn-sm btn-outline-secondary';
+        msg.textContent = 'Completed just now';
+      } else {
+        badge.classList.add('d-none');
+        btnText.textContent = 'Mark as Complete';
+        btn.className = 'btn btn-sm btn-outline-success';
+        msg.textContent = '';
+      }
+    } else {
+      showToast('Alert', data.message, 'warning');
+    }
+  })
+  .catch(err => {
+    btn.disabled = false;
+    console.error(err);
+    showToast('Error', 'Network error while updating lesson.', 'danger');
+  });
+}
+</script>
+{% endblock %}

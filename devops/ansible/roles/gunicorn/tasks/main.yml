@@ -1,0 +1,41 @@
+# ============================================================
+# roles/gunicorn/tasks/main.yml — Gunicorn Service Setup
+# ============================================================
+# Gunicorn is the Python WSGI server that runs Django.
+# We configure it as a systemd service so it:
+#   - Starts automatically when the server boots
+#   - Restarts if it crashes
+#   - Can be managed with: systemctl start/stop/restart gunicorn
+# ============================================================
+
+---
+# ── Create Gunicorn log directory before starting service ────
+- name: Create Gunicorn log directory
+  ansible.builtin.file:
+    path: /var/log/gunicorn
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+# ── Create Gunicorn systemd service file ─────────────────────
+- name: Create Gunicorn systemd service file
+  ansible.builtin.template:
+    src: "gunicorn.service.j2"      # Template file (defined below inline)
+    dest: "/etc/systemd/system/gunicorn.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Gunicorn          # Triggers the handler below
+
+# ── Reload systemd to recognize the new service ───────────────
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+# ── Enable and start Gunicorn ────────────────────────────────
+- name: Enable and start Gunicorn service
+  ansible.builtin.systemd:
+    name: gunicorn
+    state: started
+    enabled: true                   # Auto-start on boot

@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Instructor Attendance Hub — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fa-solid fa-clipboard-user text-primary me-2"></i>Class Attendance Hub</h3>
+      <p class="text-muted mb-0">Select a course to record or update student roll call records.</p>
+    </div>
+    <a href="{% url 'academics:overview' %}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-arrow-left me-1"></i> Academics
+    </a>
+  </div>
+
+  <div class="row g-4">
+    {% for course in courses %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card shadow-sm border-0 h-100 card-hover">
+          <div class="card-body p-4 d-flex flex-column justify-content-between">
+            <div>
+              <span class="badge bg-primary bg-opacity-10 text-primary mb-2">
+                {{ course.enrollments.count }} Students Enrolled
+              </span>
+              <h5 class="fw-bold mb-2">{{ course.title }}</h5>
+              <p class="text-muted small mb-3">{{ course.description|truncatewords:20 }}</p>
+            </div>
+            <div>
+              <a href="{% url 'academics:mark_attendance' course.pk %}" class="btn btn-primary w-100 fw-semibold">
+                <i class="fa-solid fa-check-double me-1"></i> Mark Attendance
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="card p-5 text-center text-muted">
+          <i class="fa-solid fa-chalkboard fs-1 mb-3 opacity-50"></i>
+          <h5>You have not created any courses yet.</h5>
+          <a href="{% url 'courses:create_course' %}" class="btn btn-primary btn-sm mx-auto mt-2">Create Course</a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

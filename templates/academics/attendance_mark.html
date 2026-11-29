@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Record Attendance — {{ course.title }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <span class="badge bg-primary bg-opacity-10 text-primary mb-1">
+        <i class="fa-solid fa-graduation-cap me-1"></i> {{ course.title }}
+      </span>
+      <h3 class="fw-bold mb-0">Record Student Attendance</h3>
+    </div>
+    <a href="{% url 'academics:attendance_report' %}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-arrow-left me-1"></i> Back to Hub
+    </a>
+  </div>
+
+  <!-- Date Selector Bar -->
+  <div class="card shadow-sm border-0 mb-4 bg-light">
+    <div class="card-body p-3">
+      <form method="get" class="row align-items-center g-3">
+        <div class="col-auto">
+          <label class="fw-semibold"><i class="fa-solid fa-calendar-day me-1 text-primary"></i> Attendance Date:</label>
+        </div>
+        <div class="col-auto">
+          <input type="date" name="date" id="attendanceDateInput" class="form-control" value="{{ selected_date }}">
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-outline-primary">
+            <i class="fa-solid fa-filter me-1"></i> Load Date
+          </button>
+        </div>
+        <div class="col-auto ms-auto d-flex gap-2">
+          <span class="badge bg-success bg-opacity-10 text-success align-self-center px-3 py-2 small">
+            <span class="live-pulse me-1"></span> Live Auto-Save Active
+          </span>
+          <button type="button" class="btn btn-sm btn-outline-success" onclick="markAll('Present')">
+            <i class="fa-solid fa-check-double me-1"></i> All Present
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-danger" onclick="markAll('Absent')">
+            <i class="fa-solid fa-xmark me-1"></i> All Absent
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Roll Call Form -->
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="attendance_date" value="{{ selected_date }}">
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold mb-0 text-primary">
+          <i class="fa-solid fa-users me-2"></i>Enrolled Students ({{ enrollments.count }})
+        </h5>
+        <span class="small text-muted" id="realtimeStatusText">Changes save automatically on selection</span>
+      </div>
+      <div class="card-body p-0">
+        {% if enrollments %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 50px;">#</th>
+                  <th>Student Name</th>
+                  <th>Email</th>
+                  <th style="width: 320px;">Attendance Status</th>
+                  <th>Sync</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for enr in enrollments %}
+                  {% with record=existing_records|dictsort:enr.student.pk %}
+                  <tr id="row_{{ enr.student.pk }}">
+                    <td>{{ forloop.counter }}</td>
+                    <td>
+                      <div class="fw-bold">{{ enr.student.get_full_name|default:enr.student.username }}</div>
+                    </td>
+                    <td class="text-muted small">{{ enr.student.email }}</td>
+                    <td>
+                      <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check status-radio" name="status_{{ enr.student.pk }}"
+                               id="present_{{ enr.student.pk }}" value="Present" checked
+                               onchange="autoSaveAttendance({{ enr.student.pk }}, {{ course.pk }}, 'Present')">
+                        <label class="btn btn-outline-success btn-sm" for="present_{{ enr.student.pk }}">Present</label>
+
+                        <input type="radio" class="btn-check status-radio" name="status_{{ enr.student.pk }}"
+                               id="late_{{ enr.student.pk }}" value="Late"
+                               onchange="autoSaveAttendance({{ enr.student.pk }}, {{ course.pk }}, 'Late')">
+                        <label class="btn btn-outline-warning btn-sm" for="late_{{ enr.student.pk }}">Late</label>
+
+                        <input type="radio" class="btn-check status-radio" name="status_{{ enr.student.pk }}"
+                               id="absent_{{ enr.student.pk }}" value="Absent"
+                               onchange="autoSaveAttendance({{ enr.student.pk }}, {{ course.pk }}, 'Absent')">
+                        <label class="btn btn-outline-danger btn-sm" for="absent_{{ enr.student.pk }}">Absent</label>
+                      </div>
+                    </td>
+                    <td>
+                      <span id="syncBadge_{{ enr.student.pk }}" class="badge bg-light text-muted border">
+                        <i class="fa-solid fa-cloud me-1"></i> Ready
+                      </span>
+                    </td>
+                  </tr>
+                  {% endwith %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="fa-solid fa-user-slash fs-1 mb-2 opacity-50"></i>
+            <p class="mb-0">No students are currently enrolled in this course.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if enrollments %}
+      <div class="d-grid mb-5">
+        <button type="submit" class="btn btn-primary btn-lg fw-bold shadow-sm">
+          <i class="fa-solid fa-floppy-disk me-2"></i> Save All Attendance for {{ selected_date }}
+        </button>
+      </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Real-time Async Attendance Auto-Save
+function autoSaveAttendance(studentId, courseId, status) {
+  const badge = document.getElementById(`syncBadge_${studentId}`);
+  const dateVal = document.getElementById('attendanceDateInput').value;
+
+  badge.className = 'badge bg-warning text-dark border';
+  badge.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Saving...`;
+
+  fetch('/academics/api/attendance/mark-single/', {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': getCookie('csrftoken'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      student_id: studentId,
+      course_id: courseId,
+      date: dateVal,
+      status: status
+    })
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      badge.className = 'badge bg-success text-white';
+      badge.innerHTML = `<i class="fa-solid fa-check me-1"></i> Saved (${status})`;
+      showToast('Attendance Recorded', `Status updated to ${status} for student.`, 'success');
+      setTimeout(() => {
+        badge.className = 'badge bg-light text-success border border-success';
+        badge.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i> Saved`;
+      }, 2500);
+    } else {
+      badge.className = 'badge bg-danger text-white';
+      badge.innerHTML = `<i class="fa-solid fa-xmark me-1"></i> Failed`;
+    }
+  })
+  .catch(err => {
+    console.error(err);
+    badge.className = 'badge bg-danger text-white';
+    badge.innerHTML = `Error`;
+  });
+}
+
+function markAll(status) {
+  const prefix = status.toLowerCase();
+  document.querySelectorAll(`input[id^="${prefix}_"]`).forEach(radio => {
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change'));
+  });
+}
+</script>
+{% endblock %}

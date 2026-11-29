@@ -1,0 +1,36 @@
+# ============================================================
+# group_vars/all.yml — Variables Shared Across All Playbooks
+# ============================================================
+# These variables are available to every Ansible playbook.
+# Change values here, and all playbooks update automatically.
+# ============================================================
+
+# ── Project Identity ─────────────────────────────────────────
+project_name: edutrack-lms
+app_name: lms_project          # Django project folder name (contains settings.py)
+app_user: ubuntu                # Linux user that runs the app
+app_group: ubuntu
+
+# ── GitHub Repository ────────────────────────────────────────
+# Your GitHub repository URL (public repo — no secrets committed)
+github_repo_url: "https://github.com/student-omprakash/edutrack-lms.git"
+github_branch: main             # Branch to deploy (usually main or master)
+
+# ── Deployment Path ──────────────────────────────────────────
+# Where your Django project will be placed on the EC2 server
+app_dir: /home/ubuntu/edutrack-lms
+venv_dir: /home/ubuntu/edutrack-lms/venv   # Python virtual environment path
+
+# ── Gunicorn Settings ────────────────────────────────────────
+# Gunicorn runs Django and listens on a local socket
+gunicorn_workers: 3             # Number of worker processes (2 × CPU + 1 is standard)
+gunicorn_bind: "127.0.0.1:8000" # Only accessible locally (Nginx proxies to this)
+gunicorn_wsgi: "lms_project.wsgi:application"  # Django WSGI entry point
+
+# ── Nginx Settings ────────────────────────────────────────────
+server_name: "_"               # "_" means accept any hostname/IP
+                               # Replace with your domain if you have one
+
+# ── Python / Django ──────────────────────────────────────────
+python_version: python3
+django_settings_module: "lms_project.settings"

@@ -1,0 +1,22 @@
+# ============================================================
+# terraform.tfvars.example — Terraform Variables Template
+# ============================================================
+# INSTRUCTIONS:
+#   1. Copy this file:  cp terraform.tfvars.example terraform.tfvars
+#   2. Fill in YOUR real values in terraform.tfvars
+#   3. NEVER commit terraform.tfvars — it's already in .gitignore!
+#
+# HOW TO GET THESE VALUES:
+#   AWS Keys → AWS Console → IAM → Users → Security Credentials
+#   Key Pair  → AWS Console → EC2 → Key Pairs → Create Key Pair
+# ============================================================
+
+aws_region     = "ap-south-1"
+aws_access_key = "AKIAIOSFODNN7EXAMPLE"      # Replace with your AWS Access Key ID
+aws_secret_key = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"  # Replace with your AWS Secret Key
+key_pair_name  = "edutrack-key"              # Name of your .pem key pair in AWS Console
+
+# Optional — change only if needed
+app_instance_type        = "t3.micro"   # Free tier in ap-south-1 (2 vCPU, 1GB RAM)
+monitoring_instance_type = "t3.micro"   # Free tier in ap-south-1
+project_name             = "edutrack-lms"

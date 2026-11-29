@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Quiz Leaderboard — Smart LMS{% endblock %}
+
+{% block extra_css %}
+<style>
+  .podium-wrapper { display: flex; align-items: flex-end; justify-content: center; gap: 1rem; margin-bottom: 2.5rem; }
+  .podium-step { text-align: center; border-radius: 16px 16px 0 0; position: relative; min-width: 120px; }
+  .podium-step .avatar-circle {
+    width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 0.5rem;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; font-weight: 800; border: 3px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  }
+  .podium-step-1 { background: linear-gradient(180deg,#fbbf24,#f59e0b); height: 110px; color:#fff; }
+  .podium-step-2 { background: linear-gradient(180deg,#94a3b8,#64748b); height: 80px; color:#fff; }
+  .podium-step-3 { background: linear-gradient(180deg,#f97316,#ea580c); height: 60px; color:#fff; }
+  .rank-crown { position: absolute; top: -28px; left: 50%; transform: translateX(-50%); font-size: 1.75rem; }
+  .leaderboard-row { transition: all 0.2s; }
+  .leaderboard-row:hover { background: rgba(99,102,241,0.05); }
+  .leaderboard-row.highlight-me { background: rgba(99,102,241,0.08); border-left: 4px solid #4f46e5; }
+  .rank-num { font-size: 1.1rem; font-weight: 800; min-width: 36px; }
+  .rank-1 .rank-num { color: #f59e0b; }
+  .rank-2 .rank-num { color: #94a3b8; }
+  .rank-3 .rank-num { color: #ea580c; }
+  .score-bar-wrap { flex: 1; max-width: 220px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  <!-- Header Banner -->
+  <div class="card border-0 text-white mb-4 shadow-sm"
+       style="background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 50%, #4f46e5 100%);">
+    <div class="card-body p-4 p-md-5">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="badge bg-warning text-dark px-3 py-2 fw-semibold rounded-pill mb-2">
+            <i class="fa-solid fa-trophy me-1"></i> Campus Quiz Rankings
+          </span>
+          <h2 class="fw-bold mb-1">Quiz Leaderboard</h2>
+          <p class="text-white-50 mb-0">Top performers ranked by cumulative quiz score across all courses.</p>
+        </div>
+        <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-light fw-bold text-primary shadow-sm">
+          <i class="fa-solid fa-stopwatch me-1"></i> Take a Quiz
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {% if board|length >= 3 %}
+  <!-- Podium (Top 3) -->
+  <div class="card border-0 shadow-sm mb-4 py-4">
+    <div class="card-body">
+      <h6 class="text-center text-muted fw-semibold mb-4">
+        <i class="fa-solid fa-medal text-warning me-1"></i> Top 3 Champions
+      </h6>
+      <div class="podium-wrapper">
+        <!-- 2nd Place -->
+        <div class="podium-step podium-step-2">
+          <div class="avatar-circle bg-secondary text-white mx-auto" style="margin-top:-40px;">
+            {{ board.1.full_name|first|upper }}
+          </div>
+          <div class="fw-bold small text-white px-2">{{ board.1.full_name|truncatechars:14 }}</div>
+          <div class="text-white-50 small">{{ board.1.pct }}%</div>
+          <div class="text-white fw-bold">{{ board.1.total_score }} pts</div>
+        </div>
+
+        <!-- 1st Place -->
+        <div class="podium-step podium-step-1 pb-2">
+          <div class="rank-crown">👑</div>
+          <div class="avatar-circle bg-warning text-dark mx-auto" style="margin-top:-52px; width:76px;height:76px;">
+            {{ board.0.full_name|first|upper }}
+          </div>
+          <div class="fw-bold small text-white px-2">{{ board.0.full_name|truncatechars:14 }}</div>
+          <div class="text-white-50 small">{{ board.0.pct }}%</div>
+          <div class="text-white fw-bold">{{ board.0.total_score }} pts</div>
+        </div>
+
+        <!-- 3rd Place -->
+        <div class="podium-step podium-step-3">
+          <div class="avatar-circle bg-orange text-white mx-auto" style="margin-top:-32px; background:#ea580c;">
+            {{ board.2.full_name|first|upper }}
+          </div>
+          <div class="fw-bold small text-white px-2">{{ board.2.full_name|truncatechars:14 }}</div>
+          <div class="text-white-50 small">{{ board.2.pct }}%</div>
+          <div class="text-white fw-bold">{{ board.2.total_score }} pts</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Full Rankings Table -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h5 class="fw-bold mb-0">
+        <i class="fa-solid fa-ranking-star me-2 text-primary"></i>Full Rankings
+      </h5>
+      <span class="badge bg-light text-dark border">{{ board|length }} Students</span>
+    </div>
+    <div class="card-body p-0">
+      {% if board %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="width:60px;">Rank</th>
+                <th>Student</th>
+                <th>Score Progress</th>
+                <th class="text-center">Total Points</th>
+                <th class="text-center">Attempts</th>
+                <th class="text-center">Passes</th>
+                <th class="text-center">Accuracy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for entry in board %}
+                <tr class="leaderboard-row rank-{{ forloop.counter }}
+                           {% if entry.student_id == current_user_id %}highlight-me{% endif %}">
+                  <td>
+                    <span class="rank-num">
+                      {% if forloop.counter == 1 %}🥇
+                      {% elif forloop.counter == 2 %}🥈
+                      {% elif forloop.counter == 3 %}🥉
+                      {% else %}#{{ forloop.counter }}
+                      {% endif %}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="d-flex align-items-center gap-3">
+                      <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center
+                                  justify-content-center fw-bold flex-shrink-0"
+                           style="width:40px;height:40px;font-size:0.9rem;">
+                        {{ entry.full_name|first|upper }}
+                      </div>
+                      <div>
+                        <div class="fw-bold">{{ entry.full_name }}</div>
+                        <small class="text-muted">@{{ entry.username }}</small>
+                        {% if entry.student_id == current_user_id %}
+                          <span class="badge bg-primary ms-1" style="font-size:0.6rem;">YOU</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <div class="progress score-bar-wrap" style="height:8px;">
+                        <div class="progress-bar
+                                    {% if entry.pct >= 80 %}bg-success
+                                    {% elif entry.pct >= 60 %}bg-primary
+                                    {% else %}bg-warning{% endif %}"
+                             style="width:{{ entry.pct }}%;"></div>
+                      </div>
+                      <small class="text-muted fw-semibold" style="min-width:40px;">{{ entry.pct }}%</small>
+                    </div>
+                  </td>
+                  <td class="text-center fw-bold fs-6 text-primary">{{ entry.total_score }}</td>
+                  <td class="text-center">
+                    <span class="badge bg-light text-dark border">{{ entry.attempts }}</span>
+                  </td>
+                  <td class="text-center">
+                    <span class="badge {% if entry.passes > 0 %}bg-success{% else %}bg-secondary{% endif %}">
+                      {{ entry.passes }}
+                    </span>
+                  </td>
+                  <td class="text-center">
+                    <span class="badge
+                                 {% if entry.pct >= 80 %}bg-success
+                                 {% elif entry.pct >= 60 %}bg-primary
+                                 {% elif entry.pct >= 40 %}bg-warning text-dark
+                                 {% else %}bg-danger{% endif %}">
+                      {{ entry.pct }}%
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="fa-solid fa-trophy fs-1 mb-3 opacity-30"></i>
+          <h5>No quiz attempts yet!</h5>
+          <p class="mb-0">Be the first to take a quiz and claim the top spot.</p>
+          <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-primary mt-3">
+            <i class="fa-solid fa-play me-1"></i> Start a Quiz
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

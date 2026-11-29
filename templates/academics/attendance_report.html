@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}My Attendance Report — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fa-solid fa-user-check text-primary me-2"></i>My Attendance Tracker</h3>
+      <p class="text-muted mb-0">Monitor your lecture attendance percentages to meet the minimum 75% threshold.</p>
+    </div>
+    <a href="{% url 'academics:overview' %}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-arrow-left me-1"></i> Academics
+    </a>
+  </div>
+
+  <!-- Overall Stat Banner -->
+  <div class="card border-0 text-white mb-4" style="background: linear-gradient(135deg, {% if overall_pct >= 75 %}#059669 0%, #10b981 100%{% else %}#dc2626 0%, #ef4444 100%{% endif %});">
+    <div class="card-body p-4">
+      <div class="row align-items-center gy-3">
+        <div class="col-md-3 text-center text-md-start">
+          <div class="display-3 fw-bold mb-0">{{ overall_pct }}%</div>
+          <div class="text-white-50">Cumulative Attendance</div>
+        </div>
+        <div class="col-md-5">
+          <div class="fs-5 fw-bold mb-1">
+            {% if overall_pct >= 75 %}
+              <i class="fa-solid fa-circle-check me-2"></i> Good Standing
+            {% else %}
+              <i class="fa-solid fa-triangle-exclamation me-2"></i> Attendance Warning (< 75%)
+            {% endif %}
+          </div>
+          <p class="mb-0 text-white-50 small">
+            Attended {{ overall_present }} of {{ overall_total }} scheduled lecture sessions across all your registered courses.
+          </p>
+        </div>
+        <div class="col-md-4 text-md-end">
+          <div class="progress bg-white bg-opacity-25" style="height: 12px;">
+            <div class="progress-bar bg-white" style="width: {{ overall_pct }}%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Course Wise Attendance Breakdown -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3">
+      <h5 class="fw-bold mb-0"><i class="fa-solid fa-list-check me-2 text-primary"></i>Course-wise Attendance Breakdown</h5>
+    </div>
+    <div class="card-body p-0">
+      {% if course_stats %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Course Name</th>
+                <th>Classes Held</th>
+                <th>Classes Attended</th>
+                <th style="width: 250px;">Percentage</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for stat in course_stats %}
+                <tr>
+                  <td class="fw-semibold">
+                    <a href="{% url 'courses:course_detail' stat.course.pk %}" class="text-decoration-none text-dark">
+                      {{ stat.course.title }}
+                    </a>
+                  </td>
+                  <td>{{ stat.total }}</td>
+                  <td>{{ stat.present }}</td>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <div class="progress flex-grow-1" style="height: 8px;">
+                        <div class="progress-bar {% if stat.is_low %}bg-danger{% else %}bg-success{% endif %}"
+                             style="width: {{ stat.percentage }}%;"></div>
+                      </div>
+                      <span class="small fw-bold">{{ stat.percentage }}%</span>
+                    </div>
+                  </td>
+                  <td>
+                    {% if stat.is_low %}
+                      <span class="badge bg-danger">Low Attendance</span>
+                    {% elif stat.total == 0 %}
+                      <span class="badge bg-secondary">No Records</span>
+                    {% else %}
+                      <span class="badge bg-success">Eligible</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="fa-solid fa-clipboard-user fs-1 mb-2 opacity-50"></i>
+          <p class="mb-0">No attendance entries recorded yet for your account.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

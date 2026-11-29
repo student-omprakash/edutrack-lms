@@ -1,0 +1,253 @@
+# ============================================================
+# playbooks/setup_nagios.yml — Install Nagios on Monitoring Server
+# ============================================================
+# HOW TO RUN:
+#   cd devops/ansible/
+#   ansible-playbook -i inventory.ini playbooks/setup_nagios.yml
+#
+# WHAT NAGIOS DOES:
+#   - Runs on a SEPARATE EC2 server (the monitoring server)
+#   - Connects to your app server and checks all services
+#   - Sends alerts if any service goes down
+#   - Provides a web dashboard: http://<monitoring-server-ip>/nagios/
+# ============================================================
+
+---
+- name: Install and Configure Nagios Core on Monitoring Server
+  hosts: monitoring_servers     # Targets [monitoring_servers] in inventory.ini
+  become: true
+  gather_facts: true
+
+  vars:
+    nagios_admin_password: "nagiosadmin"   # CHANGE THIS! Used to log into Nagios web UI
+    nagios_version: "4.4.14"
+    nagios_plugins_version: "2.4.6"
+    app_server_ip: "{{ hostvars[groups['app_servers'][0]]['ansible_host'] | default(groups['app_servers'][0]) }}"
+
+  tasks:
+
+    # ── Step 1: Install system dependencies ──────────────────
+    - name: Install Nagios dependencies
+      ansible.builtin.apt:
+        name:
+          - build-essential
+          - apache2
+          - php
+          - php-gd
+          - libgd-dev
+          - libssl-dev
+          - libmcrypt-dev
+          - autoconf
+          - wget
+          - unzip
+          - openssl
+          - bc                    # For math in Nagios scripts
+          - gawk
+          - dc
+          - libnet-snmp-perl
+          - nagios-nrpe-plugin    # Provides check_nrpe for remote server checks
+        state: present
+        update_cache: true
+
+    # ── Step 2: Create Nagios user and group ──────────────────
+    - name: Create nagios group
+      ansible.builtin.group:
+        name: nagios
+        state: present
+
+    - name: Create nagios user
+      ansible.builtin.user:
+        name: nagios
+        groups: nagios
+        shell: /bin/false
+        create_home: false
+
+    - name: Add www-data user to nagios group (for web UI)
+      ansible.builtin.user:
+        name: www-data
+        groups: nagios
+        append: true
+
+    # ── Step 3: Download and compile Nagios Core ──────────────
+    - name: Download Nagios Core source
+      ansible.builtin.get_url:
+        url: "https://github.com/NagiosEnterprises/nagioscore/releases/download/nagios-{{ nagios_version }}/nagios-{{ nagios_version }}.tar.gz"
+        dest: "/tmp/nagios-{{ nagios_version }}.tar.gz"
+        mode: "0644"
+
+    - name: Extract Nagios Core
+      ansible.builtin.unarchive:
+        src: "/tmp/nagios-{{ nagios_version }}.tar.gz"
+        dest: /tmp/
+        remote_src: true
+
+    - name: Configure Nagios build
+      ansible.builtin.command:
+        cmd: ./configure --with-httpd-conf=/etc/apache2/sites-enabled
+        chdir: "/tmp/nagios-{{ nagios_version }}"
+        creates: "/tmp/nagios-{{ nagios_version }}/Makefile"
+
+    - name: Compile Nagios
+      ansible.builtin.command:
+        cmd: make all
+        chdir: "/tmp/nagios-{{ nagios_version }}"
+        creates: "/tmp/nagios-{{ nagios_version }}/base/nagios"
+
+    - name: Install Nagios binaries
+      ansible.builtin.command:
+        cmd: make install
+        chdir: "/tmp/nagios-{{ nagios_version }}"
+        creates: /usr/local/nagios/bin/nagios
+
+    - name: Install Nagios daemon/init scripts
+      ansible.builtin.command:
+        cmd: make install-daemoninit
+        chdir: "/tmp/nagios-{{ nagios_version }}"
+        creates: /etc/init.d/nagios
+
+    - name: Install Nagios command mode
+      ansible.builtin.command:
+        cmd: make install-commandmode
+        chdir: "/tmp/nagios-{{ nagios_version }}"
+
+    - name: Install Nagios config files
+      ansible.builtin.command:
+        cmd: make install-config
+        chdir: "/tmp/nagios-{{ nagios_version }}"
+        creates: /usr/local/nagios/etc/nagios.cfg
+
+    - name: Install Nagios web config
+      ansible.builtin.command:
+        cmd: make install-webconf
+        chdir: "/tmp/nagios-{{ nagios_version }}"
+        creates: /etc/apache2/sites-enabled/nagios.conf
+
+    # ── Step 4: Set Nagios admin password ────────────────────
+    - name: Create Nagios admin web user
+      ansible.builtin.command:
+        cmd: "htpasswd -cb /usr/local/nagios/etc/htpasswd.users nagiosadmin {{ nagios_admin_password }}"
+      no_log: true    # Don't print the password in logs
+
+    # ── Step 5: Enable Apache modules for Nagios web UI ──────
+    - name: Enable Apache CGI module
+      ansible.builtin.command:
+        cmd: a2enmod cgi
+      notify: Restart Apache
+
+    - name: Enable Apache rewrite module
+      ansible.builtin.command:
+        cmd: a2enmod rewrite
+      notify: Restart Apache
+
+    # ── Step 6: Install Nagios Plugins ───────────────────────
+    - name: Download Nagios Plugins
+      ansible.builtin.get_url:
+        url: "https://github.com/nagios-plugins/nagios-plugins/releases/download/release-{{ nagios_plugins_version }}/nagios-plugins-{{ nagios_plugins_version }}.tar.gz"
+        dest: "/tmp/nagios-plugins-{{ nagios_plugins_version }}.tar.gz"
+
+    - name: Extract Nagios Plugins
+      ansible.builtin.unarchive:
+        src: "/tmp/nagios-plugins-{{ nagios_plugins_version }}.tar.gz"
+        dest: /tmp/
+        remote_src: true
+
+    - name: Configure Nagios Plugins
+      ansible.builtin.command:
+        cmd: ./configure --with-nagios-user=nagios --with-nagios-group=nagios
+        chdir: "/tmp/nagios-plugins-{{ nagios_plugins_version }}"
+        creates: "/tmp/nagios-plugins-{{ nagios_plugins_version }}/Makefile"
+
+    - name: Compile Nagios Plugins
+      ansible.builtin.command:
+        cmd: make
+        chdir: "/tmp/nagios-plugins-{{ nagios_plugins_version }}"
+
+    - name: Install Nagios Plugins
+      ansible.builtin.command:
+        cmd: make install
+        chdir: "/tmp/nagios-plugins-{{ nagios_plugins_version }}"
+        creates: /usr/local/nagios/libexec/check_http
+
+    - name: Symlink check_nrpe into Nagios libexec directory
+      ansible.builtin.file:
+        src: /usr/lib/nagios/plugins/check_nrpe
+        dest: /usr/local/nagios/libexec/check_nrpe
+        state: link
+        force: true
+
+    # ── Step 7: Deploy Nagios configuration files ─────────────
+    - name: Copy Nagios hosts configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../nagios/hosts.cfg"
+        dest: /usr/local/nagios/etc/objects/hosts.cfg
+        owner: nagios
+        group: nagios
+        mode: "0644"
+
+    - name: Replace APP_SERVER_IP placeholder in hosts.cfg
+      ansible.builtin.replace:
+        path: /usr/local/nagios/etc/objects/hosts.cfg
+        regexp: "APP_SERVER_IP"
+        replace: "{{ app_server_ip }}"
+
+    - name: Copy Nagios services configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../nagios/services.cfg"
+        dest: /usr/local/nagios/etc/objects/services.cfg
+        owner: nagios
+        group: nagios
+        mode: "0644"
+
+    - name: Copy Nagios commands configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../nagios/commands.cfg"
+        dest: /usr/local/nagios/etc/objects/commands_custom.cfg
+        owner: nagios
+        group: nagios
+        mode: "0644"
+
+    # ── Step 8: Update nagios.cfg to include our config files ──
+    - name: Include custom config files in nagios.cfg
+      ansible.builtin.lineinfile:
+        path: /usr/local/nagios/etc/nagios.cfg
+        line: "{{ item }}"
+        state: present
+      loop:
+        - "cfg_file=/usr/local/nagios/etc/objects/hosts.cfg"
+        - "cfg_file=/usr/local/nagios/etc/objects/services.cfg"
+        - "cfg_file=/usr/local/nagios/etc/objects/commands_custom.cfg"
+
+    # ── Step 9: Verify Nagios config ─────────────────────────
+    - name: Verify Nagios configuration
+      ansible.builtin.command:
+        cmd: /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc/nagios.cfg
+      register: nagios_verify
+      changed_when: false
+
+    # ── Step 10: Start Nagios and Apache ─────────────────────
+    - name: Start and enable Nagios service
+      ansible.builtin.systemd:
+        name: nagios
+        state: started
+        enabled: true
+
+    - name: Start and enable Apache (for Nagios web UI)
+      ansible.builtin.systemd:
+        name: apache2
+        state: started
+        enabled: true
+
+    - name: Nagios setup complete!
+      ansible.builtin.debug:
+        msg: |
+          ✅ Nagios installed successfully!
+          🌐 Web UI: http://{{ inventory_hostname }}/nagios/
+          👤 Username: nagiosadmin
+          🔑 Password: {{ nagios_admin_password }}
+          📊 Monitoring app server at: {{ app_server_ip }}
+
+  handlers:
+    - name: Restart Apache
+      ansible.builtin.systemd:
+        name: apache2
+        state: restarted

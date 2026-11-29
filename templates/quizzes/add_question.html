@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% block title %}Add Question — {{ quiz.title }}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-0"><i class="bi bi-plus-square-fill text-primary me-2"></i>Add Questions</h3>
+      <small class="text-muted">Quiz: {{ quiz.title }} &mdash; {{ quiz.course.title }}</small>
+    </div>
+    <a href="{% url 'quizzes:quiz_detail' quiz.pk %}" class="btn btn-success">
+      <i class="bi bi-check-circle me-1"></i>Done ({{ questions.count }} questions)
+    </a>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: Add Question Form -->
+    <div class="col-lg-6">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-primary text-white">
+          <h5 class="mb-0"><i class="bi bi-plus-circle me-2"></i>New Question</h5>
+        </div>
+        <div class="card-body p-4">
+          <form method="post" id="question-form">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Question Text <span class="text-danger">*</span></label>
+              <textarea name="question_text" class="form-control" rows="3" required
+                        placeholder="Enter your question here..."></textarea>
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6">
+                <label class="form-label fw-semibold">Question Type</label>
+                <select name="question_type" class="form-select" id="q-type">
+                  <option value="single">Single Answer</option>
+                  <option value="multiple">Multiple Answers</option>
+                </select>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label fw-semibold">Marks</label>
+                <input type="number" name="marks" class="form-control" value="1" min="1" max="100">
+              </div>
+            </div>
+
+            <hr class="my-3">
+            <h6 class="fw-semibold mb-3">Answer Choices</h6>
+            <div id="type-hint" class="alert alert-info py-2 small mb-3">
+              <i class="bi bi-info-circle me-1"></i>
+              <span id="hint-text">Select one checkbox for the correct answer (single answer).</span>
+            </div>
+
+            {% for i in "0123" %}
+            <div class="mb-3 choice-row">
+              <div class="input-group">
+                <div class="input-group-text">
+                  <input class="form-check-input correct-check" type="checkbox"
+                         name="correct_choice" value="{{ forloop.counter0 }}"
+                         title="Mark as correct">
+                </div>
+                <input type="text" class="form-control"
+                       name="choice_text"
+                       placeholder="Choice {{ forloop.counter }}">
+              </div>
+            </div>
+            {% endfor %}
+
+            <div id="extra-choices"></div>
+            <button type="button" class="btn btn-outline-secondary btn-sm mb-3" id="add-choice-btn">
+              <i class="bi bi-plus me-1"></i>Add Another Choice
+            </button>
+
+            <div class="d-flex gap-2 mt-2">
+              <button type="submit" name="add_question" class="btn btn-primary flex-fill">
+                <i class="bi bi-check me-1"></i>Add Question
+              </button>
+              <button type="submit" name="add_another" class="btn btn-outline-primary flex-fill">
+                <i class="bi bi-plus-circle me-1"></i>Add &amp; Another
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Existing Questions -->
+    <div class="col-lg-6">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-light d-flex justify-content-between">
+          <h5 class="mb-0"><i class="bi bi-list-ol me-2 text-primary"></i>Existing Questions</h5>
+          <span class="badge bg-primary rounded-pill">{{ questions.count }}</span>
+        </div>
+        <div class="card-body p-3" style="max-height:620px; overflow-y:auto;">
+          {% for question in questions %}
+          <div class="card mb-2 border-start border-primary border-3">
+            <div class="card-body py-2 px-3">
+              <div class="d-flex justify-content-between align-items-start">
+                <div class="fw-semibold small">Q{{ forloop.counter }}. {{ question.text|truncatechars:80 }}</div>
+                <div class="d-flex gap-1 ms-2 flex-shrink-0">
+                  <span class="badge bg-secondary">{{ question.get_question_type_display }}</span>
+                  <span class="badge bg-primary">{{ question.marks }}m</span>
+                </div>
+              </div>
+              {% if question.choices.all %}
+              <ul class="list-unstyled mt-2 mb-0">
+                {% for choice in question.choices.all %}
+                <li class="small {% if choice.is_correct %}text-success fw-semibold{% else %}text-muted{% endif %}">
+                  {% if choice.is_correct %}<i class="bi bi-check-circle-fill me-1"></i>{% else %}<i class="bi bi-circle me-1"></i>{% endif %}
+                  {{ choice.text }}
+                </li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+            </div>
+          </div>
+          {% empty %}
+          <div class="text-center text-muted py-5">
+            <i class="bi bi-patch-question display-4"></i>
+            <p class="mt-2">No questions yet. Add your first question!</p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const qType = document.getElementById('q-type');
+  const hintText = document.getElementById('hint-text');
+  let choiceCount = 4;
+
+  qType.addEventListener('change', function() {
+    const isMultiple = this.value === 'multiple';
+    hintText.textContent = isMultiple
+      ? 'Select one or more checkboxes for correct answers (multiple answers).'
+      : 'Select one checkbox for the correct answer (single answer).';
+    document.querySelectorAll('.correct-check').forEach(cb => {
+      if (!isMultiple) cb.type = 'checkbox';
+    });
+  });
+
+  document.getElementById('add-choice-btn').addEventListener('click', function() {
+    const container = document.getElementById('extra-choices');
+    const div = document.createElement('div');
+    div.className = 'mb-3 choice-row';
+    div.innerHTML = `
+      <div class="input-group">
+        <div class="input-group-text">
+          <input class="form-check-input correct-check" type="checkbox"
+                 name="correct_choice" value="${choiceCount}" title="Mark as correct">
+        </div>
+        <input type="text" class="form-control" name="choice_text"
+               placeholder="Choice ${choiceCount + 1}">
+        <button type="button" class="btn btn-outline-danger btn-sm remove-choice">
+          <i class="bi bi-trash"></i>
+        </button>
+      </div>`;
+    container.appendChild(div);
+    choiceCount++;
+    div.querySelector('.remove-choice').addEventListener('click', () => div.remove());
+  });
+})();
+</script>
+{% endblock %}

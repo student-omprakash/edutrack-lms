@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Smart LMS - Modern Learning Management System{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+    <div class="container position-relative">
+        <div class="row align-items-center gy-5">
+            <div class="col-lg-7">
+                <span class="badge bg-info text-dark px-3 py-2 fw-semibold rounded-pill mb-3">
+                    <i class="fa-solid fa-sparkles me-1"></i> Next-Gen Education Platform
+                </span>
+                <h1 class="hero-title mb-4">Empowering Minds Through Intelligent Learning</h1>
+                <p class="hero-subtitle mb-5">
+                    Experience a full-featured Learning Management System designed for modern education. Teachers create dynamic courses and grade assignments; students learn at their pace with interactive quizzes and real-time progress tracking.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="{% url 'accounts:register' %}" class="btn btn-light btn-lg px-4 py-3 fw-bold text-primary shadow">
+                        <i class="fa-solid fa-rocket me-2"></i> Get Started Free
+                    </a>
+                    <a href="{% url 'courses:course_list' %}" class="btn btn-outline-light btn-lg px-4 py-3 fw-semibold">
+                        <i class="fa-solid fa-compass me-2"></i> Explore Courses
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-5 text-center">
+                <div class="p-4 bg-white bg-opacity-10 rounded-4 border border-white border-opacity-25 shadow-lg backdrop-blur">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="p-3 bg-white bg-opacity-10 rounded-3 text-start">
+                                <i class="fa-solid fa-book-bookmark text-warning fs-3 mb-2"></i>
+                                <h3 class="fw-bold mb-0">100%</h3>
+                                <small class="text-white-50">Modular Courses</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 bg-white bg-opacity-10 rounded-3 text-start">
+                                <i class="fa-solid fa-chart-line text-info fs-3 mb-2"></i>
+                                <h3 class="fw-bold mb-0">Real-Time</h3>
+                                <small class="text-white-50">Progress Tracking</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 bg-white bg-opacity-10 rounded-3 text-start">
+                                <i class="fa-solid fa-stopwatch text-success fs-3 mb-2"></i>
+                                <h3 class="fw-bold mb-0">Automated</h3>
+                                <small class="text-white-50">Timed Quizzes</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 bg-white bg-opacity-10 rounded-3 text-start">
+                                <i class="fa-solid fa-users text-danger fs-3 mb-2"></i>
+                                <h3 class="fw-bold mb-0">Dual-Role</h3>
+                                <small class="text-white-50">Student &amp; Teacher</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Core Features Section -->
+<section class="py-5 bg-white">
+    <div class="container py-4">
+        <div class="text-center max-w-700 mx-auto mb-5">
+            <span class="text-primary fw-bold text-uppercase small tracking-wide">Built for Educational Excellence</span>
+            <h2 class="fw-bold mt-2">Everything You Need In One LMS</h2>
+            <p class="text-secondary">Comprehensive tools tailored for both educators seeking powerful course delivery and learners striving for mastery.</p>
+        </div>
+
+        <div class="row g-4">
+            <!-- Feature 1 -->
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 card-hover p-3 border-0 bg-light">
+                    <div class="card-body">
+                        <div class="d-inline-flex p-3 rounded-4 bg-primary bg-opacity-10 text-primary fs-3 mb-3">
+                            <i class="fa-solid fa-user-shield"></i>
+                        </div>
+                        <h4 class="card-title fw-bold">Dual Role Auth</h4>
+                        <p class="card-text text-secondary">
+                            Dedicated portals for Students and Instructors with role-based permissions, custom profiles, and tailored dashboards.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feature 2 -->
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 card-hover p-3 border-0 bg-light">
+                    <div class="card-body">
+                        <div class="d-inline-flex p-3 rounded-4 bg-info bg-opacity-10 text-info fs-3 mb-3">
+                            <i class="fa-solid fa-graduation-cap"></i>
+                        </div>
+                        <h4 class="card-title fw-bold">Course Creation &amp; Enrollment</h4>
+                        <p class="card-text text-secondary">
+                            Instructors build structured curricula with lesson ordering and video embeds; students easily enroll in one click.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feature 3 -->
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 card-hover p-3 border-0 bg-light">
+                    <div class="card-body">
+                        <div class="d-inline-flex p-3 rounded-4 bg-success bg-opacity-10 text-success fs-3 mb-3">
+                            <i class="fa-solid fa-file-arrow-up"></i>
+                        </div>
+                        <h4 class="card-title fw-bold">Assignment Submission</h4>
+                        <p class="card-text text-secondary">
+                            Submit text responses and document files before deadlines. Teachers review, provide feedback, and record marks seamlessly.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feature 4 -->
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 card-hover p-3 border-0 bg-light">
+                    <div class="card-body">
+                        <div class="d-inline-flex p-3 rounded-4 bg-warning bg-opacity-10 text-warning fs-3 mb-3">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </div>
+                        <h4 class="card-title fw-bold">Online Quizzes &amp; Results</h4>
+                        <p class="card-text text-secondary">
+                            Interactive timed quizzes with single or multiple choice questions, live countdown timer, auto-grading, and detailed answer review.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feature 5 -->
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 card-hover p-3 border-0 bg-light">
+                    <div class="card-body">
+                        <div class="d-inline-flex p-3 rounded-4 bg-purple bg-opacity-10 text-primary fs-3 mb-3" style="background-color: #ede9fe; color: #7c3aed;">
+                            <i class="fa-solid fa-bars-progress"></i>
+                        </div>
+                        <h4 class="card-title fw-bold">Progress Tracking</h4>
+                        <p class="card-text text-secondary">
+                            Track course completion percentages, completed lessons, assignment grading status, and quiz scores on an intuitive dashboard.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feature 6 -->
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 card-hover p-3 border-0 bg-light">
+                    <div class="card-body">
+                        <div class="d-inline-flex p-3 rounded-4 bg-danger bg-opacity-10 text-danger fs-3 mb-3">
+                            <i class="fa-solid fa-server"></i>
+                        </div>
+                        <h4 class="card-title fw-bold">Production Ready</h4>
+                        <p class="card-text text-secondary">
+                            Built on Django's battle-tested security, clean MVC structure, and ready for deployment to AWS, Render, or Railway.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Call To Action -->
+<section class="py-5" style="background: linear-gradient(135deg, #312e81 0%, #1e1b4b 100%);">
+    <div class="container py-4 text-center text-white">
+        <h2 class="fw-bold mb-3">Ready to Start Learning or Teaching?</h2>
+        <p class="text-white-50 max-w-600 mx-auto mb-4">
+            Join Smart LMS today. Create your account as a student or teacher in less than 30 seconds.
+        </p>
+        <div class="d-flex justify-content-center gap-3">
+            <a href="{% url 'accounts:register' %}" class="btn btn-info btn-lg px-4 fw-bold">
+                <i class="fa-solid fa-user-plus me-2"></i> Join Now
+            </a>
+            <a href="{% url 'accounts:login' %}" class="btn btn-outline-light btn-lg px-4">
+                <i class="fa-solid fa-right-to-bracket me-2"></i> Log In
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}

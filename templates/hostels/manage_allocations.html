@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Manage Hostel Allocations — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fa-solid fa-clipboard-check text-primary me-2"></i>Hostel Allocation Requests</h3>
+      <p class="text-muted mb-0">Approve room assignments, track bed availability, and manage student residents in real time.</p>
+    </div>
+    <a href="{% url 'hostels:hostel_list' %}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-building me-1"></i> Hostels Overview
+    </a>
+  </div>
+
+  <!-- Filter Pills -->
+  <div class="d-flex gap-2 mb-4 flex-wrap align-items-center">
+    <a href="{% url 'hostels:manage_allocations' %}" class="btn btn-sm {% if not status_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+      All ({{ allocations.count }})
+    </a>
+    <a href="{% url 'hostels:manage_allocations' %}?status=Pending" class="btn btn-sm {% if status_filter == 'Pending' %}btn-warning text-dark{% else %}btn-outline-warning text-dark{% endif %}">
+      Pending
+    </a>
+    <a href="{% url 'hostels:manage_allocations' %}?status=Allocated" class="btn btn-sm {% if status_filter == 'Allocated' %}btn-success{% else %}btn-outline-success{% endif %}">
+      Allocated
+    </a>
+    <a href="{% url 'hostels:manage_allocations' %}?status=Vacated" class="btn btn-sm {% if status_filter == 'Vacated' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">
+      Vacated
+    </a>
+    <span class="badge bg-success bg-opacity-10 text-success ms-auto small">
+      <span class="live-pulse me-1"></span> Real-Time Actions Active
+    </span>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      {% if allocations %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Applicant</th>
+                <th>Requested Room</th>
+                <th>Hostel Building</th>
+                <th>Applied Date</th>
+                <th>Status</th>
+                <th class="text-end">Live Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for alloc in allocations %}
+                <tr id="allocRow_{{ alloc.pk }}">
+                  <td>
+                    <div class="fw-bold">{{ alloc.student.get_full_name|default:alloc.student.username }}</div>
+                    <small class="text-muted">{{ alloc.student.email }}</small>
+                  </td>
+                  <td>
+                    <span class="fw-bold text-dark">Room {{ alloc.room.room_number }}</span>
+                    <small class="d-block text-muted" id="vacancies_{{ alloc.pk }}">
+                      {{ alloc.room.get_room_type_display }} ({{ alloc.room.vacancies }} beds free)
+                    </small>
+                  </td>
+                  <td>
+                    <span class="badge bg-light text-dark border">{{ alloc.room.hostel.name }}</span>
+                  </td>
+                  <td class="small">{{ alloc.application_date|date:"M d, Y H:i" }}</td>
+                  <td>
+                    <span id="statusBadge_{{ alloc.pk }}" class="badge {% if alloc.status == 'Allocated' %}bg-success{% elif alloc.status == 'Pending' %}bg-warning text-dark{% elif alloc.status == 'Rejected' %}bg-danger{% else %}bg-secondary{% endif %}">
+                      {{ alloc.get_status_display }}
+                    </span>
+                  </td>
+                  <td class="text-end" id="actionArea_{{ alloc.pk }}">
+                    {% if alloc.status == 'Pending' %}
+                      <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-success" onclick="handleAllocationAction({{ alloc.pk }}, 'approve')" title="Approve Allocation">
+                          <i class="fa-solid fa-check me-1"></i> Approve
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" onclick="handleAllocationAction({{ alloc.pk }}, 'reject')" title="Reject Request">
+                          <i class="fa-solid fa-xmark"></i>
+                        </button>
+                      </div>
+                    {% elif alloc.status == 'Allocated' %}
+                      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="handleAllocationAction({{ alloc.pk }}, 'vacate')">
+                        <i class="fa-solid fa-person-walking-dashed-line-arrow-right me-1"></i> Vacate
+                      </button>
+                    {% else %}
+                      <span class="text-muted small">No actions</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="fa-solid fa-inbox fs-1 mb-2 opacity-50"></i>
+          <p class="mb-0">No allocation applications found.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function handleAllocationAction(allocId, action) {
+  const row = document.getElementById(`allocRow_${allocId}`);
+  const badge = document.getElementById(`statusBadge_${allocId}`);
+  const actionArea = document.getElementById(`actionArea_${allocId}`);
+
+  actionArea.innerHTML = `<span class="spinner-border spinner-border-sm text-primary"></span>`;
+
+  fetch(`/hostels/api/allocation/${allocId}/${action}/`, {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': getCookie('csrftoken'),
+      'Content-Type': 'application/json'
+    }
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.success) {
+      showToast('Hostel Updated', data.message, 'success');
+      
+      // Update badge
+      if (action === 'approve') {
+        badge.className = 'badge bg-success';
+        badge.textContent = 'Allocated & Active';
+        actionArea.innerHTML = `
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="handleAllocationAction(${allocId}, 'vacate')">
+            <i class="fa-solid fa-person-walking-dashed-line-arrow-right me-1"></i> Vacate
+          </button>`;
+      } else if (action === 'reject') {
+        badge.className = 'badge bg-danger';
+        badge.textContent = 'Rejected';
+        actionArea.innerHTML = `<span class="text-muted small">Rejected</span>`;
+      } else if (action === 'vacate') {
+        badge.className = 'badge bg-secondary';
+        badge.textContent = 'Vacated';
+        actionArea.innerHTML = `<span class="text-muted small">Vacated</span>`;
+      }
+
+      // Update vacancies text if returned
+      const vacEl = document.getElementById(`vacancies_${allocId}`);
+      if (vacEl && data.vacancies !== undefined) {
+        vacEl.textContent = `${data.vacancies} beds free`;
+      }
+    } else {
+      showToast('Error', data.message, 'danger');
+    }
+  })
+  .catch(err => {
+    console.error(err);
+    showToast('Error', 'Network error while updating hostel allocation.', 'danger');
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}My Hostel Residence — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fa-solid fa-house-user text-primary me-2"></i>My Hostel Allocation</h3>
+      <p class="text-muted mb-0">View your current room allocation, roommates, and hostel guidelines.</p>
+    </div>
+    <a href="{% url 'hostels:hostel_list' %}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-arrow-left me-1"></i> Browse Hostels
+    </a>
+  </div>
+
+  {% if allocation %}
+    <div class="row g-4 mb-4">
+      <!-- Room Info Card -->
+      <div class="col-lg-8">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0 text-primary">{{ allocation.room.hostel.name }}</h5>
+            <span class="badge {% if allocation.status == 'Allocated' %}bg-success{% elif allocation.status == 'Pending' %}bg-warning text-dark{% else %}bg-secondary{% endif %} px-3 py-2">
+              {{ allocation.get_status_display }}
+            </span>
+          </div>
+          <div class="card-body p-4">
+            <div class="row g-3 mb-4">
+              <div class="col-sm-6 col-md-3">
+                <div class="text-muted small">Room Number</div>
+                <div class="fs-4 fw-bold text-dark">{{ allocation.room.room_number }}</div>
+              </div>
+              <div class="col-sm-6 col-md-3">
+                <div class="text-muted small">Floor Level</div>
+                <div class="fs-4 fw-bold text-dark">{{ allocation.room.floor }}</div>
+              </div>
+              <div class="col-sm-6 col-md-3">
+                <div class="text-muted small">Room Type</div>
+                <div class="fs-6 fw-bold text-dark">{{ allocation.room.get_room_type_display }}</div>
+              </div>
+              <div class="col-sm-6 col-md-3">
+                <div class="text-muted small">Fee / Semester</div>
+                <div class="fs-5 fw-bold text-primary">₹{{ allocation.room.fee_per_semester|floatformat:0 }}</div>
+              </div>
+            </div>
+
+            <h6 class="fw-bold mb-2"><i class="fa-solid fa-wand-magic-sparkles text-info me-2"></i>Room Amenities</h6>
+            <p class="text-secondary small mb-4">{{ allocation.room.amenities }}</p>
+
+            <!-- Roommates -->
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-user-group text-primary me-2"></i>Roommates ({{ roommates|length }})</h6>
+            {% if roommates %}
+              <div class="list-group">
+                {% for mate in roommates %}
+                  <div class="list-group-item d-flex align-items-center gap-3 p-3">
+                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold" style="width: 40px; height: 40px;">
+                      {{ mate.username|first|upper }}
+                    </div>
+                    <div>
+                      <div class="fw-bold">{{ mate.get_full_name|default:mate.username }}</div>
+                      <small class="text-muted">{{ mate.email }}</small>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="text-muted small">No other roommates assigned to this room at present.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Warden Contact Card -->
+      <div class="col-lg-4">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-shield-halved text-success me-2"></i>Hostel Support &amp; Warden</h5>
+          </div>
+          <div class="card-body p-4">
+            <div class="mb-3">
+              <div class="text-muted small">Chief Warden</div>
+              <div class="fw-bold fs-5">{{ allocation.room.hostel.warden_name }}</div>
+            </div>
+            {% if allocation.room.hostel.warden_phone %}
+              <div class="mb-3">
+                <div class="text-muted small">Contact Phone</div>
+                <div class="fw-bold"><i class="fa-solid fa-phone text-success me-1"></i> {{ allocation.room.hostel.warden_phone }}</div>
+              </div>
+            {% endif %}
+            {% if allocation.room.hostel.warden_email %}
+              <div class="mb-3">
+                <div class="text-muted small">Email Address</div>
+                <div class="fw-bold"><i class="fa-solid fa-envelope text-primary me-1"></i> {{ allocation.room.hostel.warden_email }}</div>
+              </div>
+            {% endif %}
+            <div class="mb-3">
+              <div class="text-muted small">Location Address</div>
+              <div class="small">{{ allocation.room.hostel.address }}</div>
+            </div>
+
+            <hr>
+            <div class="alert alert-warning py-2 small mb-0">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i> <strong>Hostel Rules:</strong> Gate closes strictly at 10:00 PM. Visitors must sign at reception.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="card p-5 text-center shadow-sm border-0 mb-4">
+      <i class="fa-solid fa-bed display-3 text-muted mb-3 opacity-50"></i>
+      <h4 class="fw-bold">No Active Hostel Allocation</h4>
+      <p class="text-muted max-w-500 mx-auto mb-4">You have not applied for campus residential housing yet. Explore available hostels and book your room in a few clicks.</p>
+      <div>
+        <a href="{% url 'hostels:apply_hostel' %}" class="btn btn-primary px-4 fw-bold">
+          <i class="fa-solid fa-paper-plane me-1"></i> Apply for Hostel Room
+        </a>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Application History -->
+  {% if history %}
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white py-3">
+        <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left me-2 text-secondary"></i>Application History</h5>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Date Applied</th>
+                <th>Hostel &amp; Room</th>
+                <th>Status</th>
+                <th>Allocated Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in history %}
+                <tr>
+                  <td>{{ item.application_date|date:"M d, Y" }}</td>
+                  <td>{{ item.room.hostel.name }} — Room {{ item.room.room_number }}</td>
+                  <td>
+                    <span class="badge {% if item.status == 'Allocated' %}bg-success{% elif item.status == 'Pending' %}bg-warning text-dark{% elif item.status == 'Rejected' %}bg-danger{% else %}bg-secondary{% endif %}">
+                      {{ item.get_status_display }}
+                    </span>
+                  </td>
+                  <td>{{ item.allocated_date|default:"—" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

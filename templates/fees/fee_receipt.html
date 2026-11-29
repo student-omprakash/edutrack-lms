@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Receipt #{{ payment.transaction_id }} — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <!-- Action Bar -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <a href="{% url 'fees:fee_dashboard' %}" class="btn btn-outline-secondary">
+          <i class="fa-solid fa-arrow-left me-1"></i> Back to Finance Hub
+        </a>
+        <button class="btn btn-outline-primary" onclick="window.print();">
+          <i class="fa-solid fa-print me-1"></i> Print / Save PDF
+        </button>
+      </div>
+
+      <!-- Printable Receipt Card -->
+      <div class="card shadow-sm border p-4 p-md-5 bg-white" id="receipt-area">
+        <!-- Receipt Header -->
+        <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <i class="fa-solid fa-graduation-cap text-primary fs-2"></i>
+              <h3 class="fw-bold mb-0 text-dark">Smart LMS Institute</h3>
+            </div>
+            <p class="text-muted small mb-0">Office of the Bursar &amp; Student Financial Services</p>
+            <p class="text-muted small mb-0">Campus Boulevard, Tech Park, University Zone</p>
+          </div>
+          <div class="text-end">
+            <span class="badge bg-success px-3 py-2 fs-6 mb-2">
+              <i class="fa-solid fa-circle-check me-1"></i> PAYMENT CONFIRMED
+            </span>
+            <div class="small text-muted">Receipt Date: {{ payment.payment_date|date:"M d, Y" }}</div>
+            <div class="small text-muted font-monospace">Txn: {{ payment.transaction_id }}</div>
+          </div>
+        </div>
+
+        <!-- Student & Invoice Info -->
+        <div class="row g-4 mb-4">
+          <div class="col-6">
+            <h6 class="text-muted text-uppercase small fw-bold mb-1">Student Details</h6>
+            <div class="fw-bold fs-5 text-dark">{{ student.get_full_name|default:student.username }}</div>
+            <div class="small text-muted">{{ student.email }}</div>
+            <div class="small text-muted">Role: {{ student.get_role_display }}</div>
+          </div>
+          <div class="col-6 text-end">
+            <h6 class="text-muted text-uppercase small fw-bold mb-1">Invoice Reference</h6>
+            <div class="fw-bold fs-5 text-dark font-monospace">{{ invoice.invoice_number }}</div>
+            <div class="small text-muted">{{ invoice.title }}</div>
+            <div class="small text-muted">Category: {{ invoice.category.name|default:"General" }}</div>
+          </div>
+        </div>
+
+        <!-- Table of Breakdown -->
+        <div class="table-responsive mb-4">
+          <table class="table table-bordered align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Description</th>
+                <th>Mode</th>
+                <th>Transaction ID</th>
+                <th class="text-end">Amount Paid</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="fw-bold">{{ invoice.title }}</div>
+                  <small class="text-muted">Settlement towards invoice {{ invoice.invoice_number }}</small>
+                </td>
+                <td>{{ payment.get_payment_method_display }}</td>
+                <td class="font-monospace small">{{ payment.transaction_id }}</td>
+                <td class="text-end fw-bold fs-5 text-success">₹{{ payment.amount_paid }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3" class="text-end fw-bold">Total Paid:</td>
+                <td class="text-end fw-bold fs-5 text-success">₹{{ payment.amount_paid }}</td>
+              </tr>
+              <tr>
+                <td colspan="3" class="text-end text-muted small">Remaining Invoice Balance:</td>
+                <td class="text-end text-muted small">₹{{ invoice.remaining_due }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Stamp & Signatures -->
+        <div class="d-flex justify-content-between align-items-end pt-4 border-top">
+          <div class="small text-muted">
+            <i class="fa-solid fa-shield-halved text-success me-1"></i> Computer-generated electronic receipt. No physical signature required.
+          </div>
+          <div class="text-center">
+            <div class="border-bottom border-dark pb-2 mb-1 px-4 fw-bold small">Authorized Registrar</div>
+            <small class="text-muted">Accounts Department</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Issue Fee Invoice — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-7">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-success text-white p-4">
+          <h4 class="fw-bold mb-1"><i class="fa-solid fa-file-invoice-dollar me-2"></i>Issue Student Fee Invoice</h4>
+          <p class="mb-0 text-white-50 small">Create a billing voucher for tuition, hostel, examination, or library fees.</p>
+        </div>
+        <div class="card-body p-4 p-md-5">
+          <form method="post">
+            {% csrf_token %}
+            {{ form|crispy }}
+            <div class="d-flex justify-content-end gap-2 mt-4">
+              <a href="{% url 'fees:fee_dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+              <button type="submit" class="btn btn-success fw-bold px-4">
+                <i class="fa-solid fa-plus-circle me-1"></i> Issue Invoice
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

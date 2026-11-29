@@ -1,0 +1,55 @@
+# ============================================================
+# roles/nginx/tasks/main.yml — Nginx Configuration
+# ============================================================
+# Nginx acts as a reverse proxy:
+#   Browser → Nginx (port 80) → Gunicorn (port 8000) → Django
+#
+# Nginx also directly serves static files (CSS/JS/images)
+# and media files (user uploads) WITHOUT going through Django,
+# which makes it much faster.
+# ============================================================
+
+---
+# ── Write Nginx config for EduTrack LMS ──────────────────────
+- name: Create Nginx site configuration
+  ansible.builtin.template:
+    src: "nginx_edutrack.conf.j2"
+    dest: "/etc/nginx/sites-available/edutrack"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+# ── Enable the site ──────────────────────────────────────────
+# In Nginx, "enabling" a site means creating a symlink from
+# sites-available to sites-enabled
+- name: Enable EduTrack site in Nginx
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/edutrack"
+    dest: "/etc/nginx/sites-enabled/edutrack"
+    state: link
+  notify: Reload Nginx
+
+# ── Disable default Nginx page ───────────────────────────────
+- name: Remove Nginx default site
+  ansible.builtin.file:
+    path: "/etc/nginx/sites-enabled/default"
+    state: absent
+  notify: Reload Nginx
+
+# ── Test Nginx config before reloading ───────────────────────
+- name: Test Nginx configuration syntax
+  ansible.builtin.command: nginx -t
+  register: nginx_test_result
+  changed_when: false           # This is just a test, not a change
+
+- name: Show Nginx test result
+  ansible.builtin.debug:
+    msg: "{{ nginx_test_result.stderr }}"
+
+# ── Ensure Nginx is running ───────────────────────────────────
+- name: Enable and start Nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: started
+    enabled: true

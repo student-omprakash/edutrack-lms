@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ assignment.title }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <!-- Assignment Header -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center
+      {% if is_overdue %}bg-danger text-white{% else %}bg-primary text-white{% endif %}">
+      <div>
+        <h4 class="mb-0 fw-bold">
+          <i class="bi bi-journal-text me-2"></i>{{ assignment.title }}
+        </h4>
+        <small>Course: {{ assignment.course.title }}</small>
+      </div>
+      <div class="text-end">
+        {% if is_overdue %}
+          <span class="badge bg-light text-danger fs-6"><i class="bi bi-exclamation-triangle me-1"></i>Overdue</span>
+        {% else %}
+          <span class="badge bg-light text-primary fs-6"><i class="bi bi-clock me-1"></i>Open</span>
+        {% endif %}
+        {% if request.user.is_teacher and assignment.course.teacher == request.user %}
+          <a href="{% url 'assignments:edit_assignment' assignment.pk %}" class="btn btn-sm btn-light ms-2">
+            <i class="bi bi-pencil"></i> Edit
+          </a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 mb-3">
+        <div class="col-md-4">
+          <div class="d-flex align-items-center">
+            <i class="bi bi-calendar-event fs-4 text-primary me-2"></i>
+            <div>
+              <div class="text-muted small">Due Date</div>
+              <div class="fw-semibold">{{ assignment.due_date|date:"M d, Y H:i" }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="d-flex align-items-center">
+            <i class="bi bi-award fs-4 text-success me-2"></i>
+            <div>
+              <div class="text-muted small">Max Marks</div>
+              <div class="fw-semibold">{{ assignment.max_marks }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="d-flex align-items-center">
+            <i class="bi bi-clock-history fs-4 text-info me-2"></i>
+            <div>
+              <div class="text-muted small">Created</div>
+              <div class="fw-semibold">{{ assignment.created_at|date:"M d, Y" }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <hr>
+      <h6 class="fw-bold">Description</h6>
+      <p class="mb-0">{{ assignment.description|linebreaks }}</p>
+    </div>
+  </div>
+
+  <!-- STUDENT VIEW -->
+  {% if request.user.is_student %}
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-light fw-bold">
+        <i class="bi bi-person-check me-2"></i>Your Submission
+      </div>
+      <div class="card-body">
+        {% if submission %}
+          <div class="alert alert-success mb-3">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            Submitted on <strong>{{ submission.submitted_at|date:"M d, Y H:i" }}</strong>
+          </div>
+
+          {% if submission.text_answer %}
+            <h6 class="fw-bold">Your Answer:</h6>
+            <div class="border rounded p-3 bg-light mb-3">
+              <p class="mb-0">{{ submission.text_answer|linebreaks }}</p>
+            </div>
+          {% endif %}
+
+          {% if submission.file %}
+            <h6 class="fw-bold">Uploaded File:</h6>
+            <a href="{{ submission.file.url }}" target="_blank" class="btn btn-outline-secondary btn-sm mb-3">
+              <i class="bi bi-file-earmark-arrow-down me-1"></i>Download File
+            </a>
+          {% endif %}
+
+          {% if submission.grade is not None %}
+            <div class="alert alert-info">
+              <h6 class="fw-bold mb-1"><i class="bi bi-star-fill me-2 text-warning"></i>Grade Received</h6>
+              <p class="mb-1">
+                Score: <strong>{{ submission.grade }} / {{ assignment.max_marks }}</strong>
+                <span class="ms-2 badge bg-primary">
+                  {% widthratio submission.grade assignment.max_marks 100 %}%
+                </span>
+              </p>
+              {% if submission.feedback %}
+                <p class="mb-0"><strong>Feedback:</strong> {{ submission.feedback }}</p>
+              {% endif %}
+            </div>
+          {% else %}
+            <div class="alert alert-warning">
+              <i class="bi bi-hourglass-split me-2"></i>Your submission is awaiting grading.
+            </div>
+          {% endif %}
+
+          <a href="{% url 'assignments:submit_assignment' assignment.pk %}" class="btn btn-outline-warning">
+            <i class="bi bi-arrow-repeat me-1"></i>Resubmit
+          </a>
+
+        {% else %}
+          <div class="alert alert-warning mb-3">
+            <i class="bi bi-exclamation-circle me-2"></i>You haven't submitted yet.
+          </div>
+          {% if not is_overdue %}
+            <a href="{% url 'assignments:submit_assignment' assignment.pk %}" class="btn btn-success">
+              <i class="bi bi-upload me-1"></i>Submit Assignment
+            </a>
+          {% else %}
+            <span class="btn btn-secondary disabled">
+              <i class="bi bi-lock me-1"></i>Submission Closed (Overdue)
+            </span>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- TEACHER VIEW -->
+  {% if request.user.is_teacher and submissions is not None %}
+    <div class="card shadow-sm">
+      <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <span class="fw-bold"><i class="bi bi-people-fill me-2"></i>Student Submissions</span>
+        <span class="badge bg-info text-dark">{{ submissions.count }} total</span>
+      </div>
+      <div class="card-body p-0">
+        {% if submissions %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Student</th>
+                  <th>Submitted At</th>
+                  <th>Answer</th>
+                  <th>File</th>
+                  <th>Grade</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for sub in submissions %}
+                  <tr>
+                    <td>
+                      <div class="fw-semibold">{{ sub.student.get_full_name|default:sub.student.username }}</div>
+                      <small class="text-muted">{{ sub.student.email }}</small>
+                    </td>
+                    <td>{{ sub.submitted_at|date:"M d, Y H:i" }}</td>
+                    <td>
+                      {% if sub.text_answer %}
+                        <span class="badge bg-success">Text answer</span>
+                      {% else %}
+                        <span class="text-muted small">—</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if sub.file %}
+                        <a href="{{ sub.file.url }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                          <i class="bi bi-file-earmark"></i> File
+                        </a>
+                      {% else %}
+                        <span class="text-muted small">—</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if sub.grade is not None %}
+                        <span class="badge bg-primary">{{ sub.grade }}/{{ assignment.max_marks }}</span>
+                      {% else %}
+                        <span class="badge bg-secondary">Not graded</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <a href="{% url 'assignments:grade_submission' sub.pk %}" class="btn btn-sm btn-warning">
+                        <i class="bi bi-pencil-square me-1"></i>Grade
+                      </a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-center py-4 text-muted">
+            <i class="bi bi-inbox display-4"></i>
+            <p class="mt-2">No submissions yet.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="mt-4">
+    <a href="{% url 'assignments:assignment_list' %}" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>Back to Assignments
+    </a>
+  </div>
+
+</div>
+{% endblock %}

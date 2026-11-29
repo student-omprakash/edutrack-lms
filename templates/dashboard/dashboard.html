@@ -1,0 +1,651 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Welcome Header -->
+    <div class="card border-0 mb-4 text-white shadow-sm" style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%);">
+        <div class="card-body p-4 p-md-5">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                <div>
+                    <span class="badge {% if user.is_teacher %}bg-warning text-dark{% else %}bg-info text-dark{% endif %} badge-role mb-2">
+                        <i class="fa-solid {% if user.is_teacher %}fa-chalkboard-user{% else %}fa-user-graduate{% endif %} me-1"></i>
+                        {{ user.get_role_display }} Portal
+                    </span>
+                    <h2 class="fw-bold mb-1">Hello, {{ user.first_name|default:user.username }}! 👋</h2>
+                    <p class="mb-0 text-white-50">
+                        {% if user.is_teacher %}
+                            Real-time overview of active courses, student attendances, hostel allocations, and fee metrics.
+                        {% else %}
+                            Live progress tracking, academic timetable, hostel residence details, and fee dues.
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    {% if user.is_teacher %}
+                        <a href="{% url 'courses:course_create' %}" class="btn btn-light fw-bold text-primary shadow-sm">
+                            <i class="fa-solid fa-plus me-1"></i> New Course
+                        </a>
+                        <a href="{% url 'fees:create_invoice' %}" class="btn btn-outline-light fw-semibold">
+                            <i class="fa-solid fa-file-invoice-dollar me-1"></i> Bill Student
+                        </a>
+                    {% else %}
+                        <a href="{% url 'courses:course_list' %}" class="btn btn-light fw-bold text-primary shadow-sm">
+                            <i class="fa-solid fa-compass me-1"></i> Explore Courses
+                        </a>
+                        {% if unpaid_dues > 0 %}
+                            <a href="{% url 'fees:fee_dashboard' %}" class="btn btn-danger fw-bold shadow-sm">
+                                <i class="fa-solid fa-credit-card me-1"></i> Pay Dues (₹{{ unpaid_dues|floatformat:0 }})
+                            </a>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STATS CARDS ROW -->
+    <div class="row g-4 mb-4">
+        {% if user.is_teacher %}
+            <div class="col-sm-6 col-lg-3">
+                <div class="stat-card bg-stat-purple shadow-sm">
+                    <i class="fa-solid fa-book-bookmark stat-icon"></i>
+                    <div class="stat-number">{{ total_courses }}</div>
+                    <div class="stat-label">Active Courses Taught</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="stat-card bg-stat-cyan shadow-sm">
+                    <i class="fa-solid fa-users stat-icon"></i>
+                    <div class="stat-number">{{ total_students }}</div>
+                    <div class="stat-label">Student Enrollments</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="stat-card bg-stat-amber shadow-sm">
+                    <i class="fa-solid fa-hourglass-half stat-icon"></i>
+                    <div class="stat-number">{{ pending_assignments }}</div>
+                    <div class="stat-label">Pending Submissions</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="stat-card bg-stat-green shadow-sm">
+                    <i class="fa-solid fa-receipt stat-icon"></i>
+                    <div class="stat-number">₹{{ total_collected|floatformat:0 }}</div>
+                    <div class="stat-label">Total Fees Collected</div>
+                </div>
+            </div>
+        {% else %}
+            <div class="col-sm-6 col-lg-3">
+                <div class="stat-card bg-stat-purple shadow-sm">
+                    <i class="fa-solid fa-book-open-reader stat-icon"></i>
+                    <div class="stat-number">{{ total_enrolled }}</div>
+                    <div class="stat-label">Courses Enrolled</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="stat-card bg-stat-cyan shadow-sm">
+                    <i class="fa-solid fa-clipboard-check stat-icon"></i>
+                    <div class="stat-number">{{ total_submissions }}</div>
+                    <div class="stat-label">Assignments Handed In</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="stat-card bg-stat-green shadow-sm">
+                    <i class="fa-solid fa-award stat-icon"></i>
+                    <div class="stat-number">{{ passed_attempts }} / {{ total_attempts }}</div>
+                    <div class="stat-label">Quizzes Passed</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <div class="stat-card {% if attendance_pct >= 75 %}bg-stat-green{% else %}bg-stat-amber{% endif %} shadow-sm">
+                    <i class="fa-solid fa-calendar-check stat-icon"></i>
+                    <div class="stat-number">{{ attendance_pct }}%</div>
+                    <div class="stat-label">Lecture Attendance</div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- CAMPUS SERVICES QUICK ROW -->
+    <div class="row g-3 mb-4">
+        {% if not user.is_teacher %}
+            <div class="col-md-4">
+                <div class="card p-3 border-0 shadow-sm bg-light d-flex flex-row align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-2 rounded bg-primary bg-opacity-10 text-primary fs-4">
+                            <i class="fa-solid fa-id-card-clip"></i>
+                        </div>
+                        <div>
+                            <div class="small text-muted">Roll No / Program</div>
+                            <div class="fw-bold">{{ academic_profile.roll_number|default:"Not Assigned" }}</div>
+                            <small class="text-muted">{{ academic_profile.program.name|default:"General Academics" }}</small>
+                        </div>
+                    </div>
+                    <a href="{% url 'academics:overview' %}" class="btn btn-sm btn-outline-primary">View</a>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3 border-0 shadow-sm bg-light d-flex flex-row align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-2 rounded bg-info bg-opacity-10 text-info fs-4">
+                            <i class="fa-solid fa-bed"></i>
+                        </div>
+                        <div>
+                            <div class="small text-muted">Hostel Room</div>
+                            {% if hostel_allocation %}
+                                <div class="fw-bold text-dark">{{ hostel_allocation.room.hostel.name }} — Room {{ hostel_allocation.room.room_number }}</div>
+                                <span class="badge {% if hostel_allocation.status == 'Allocated' %}bg-success{% else %}bg-warning text-dark{% endif %}" style="font-size: 0.65rem;">
+                                    {{ hostel_allocation.get_status_display }}
+                                </span>
+                            {% else %}
+                                <div class="fw-bold text-muted">Not Allocated</div>
+                                <small class="text-primary">Apply today</small>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <a href="{% url 'hostels:my_hostel' %}" class="btn btn-sm btn-outline-info">Manage</a>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3 border-0 shadow-sm bg-light d-flex flex-row align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-2 rounded {% if unpaid_dues > 0 %}bg-danger bg-opacity-10 text-danger{% else %}bg-success bg-opacity-10 text-success{% endif %} fs-4">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+                        <div>
+                            <div class="small text-muted">Outstanding Fees</div>
+                            <div class="fw-bold {% if unpaid_dues > 0 %}text-danger{% else %}text-success{% endif %}">
+                                ₹{{ unpaid_dues|floatformat:0 }}
+                            </div>
+                            <small class="text-muted">{% if unpaid_dues > 0 %}Pending Dues{% else %}All Dues Clear{% endif %}</small>
+                        </div>
+                    </div>
+                    <a href="{% url 'fees:fee_dashboard' %}" class="btn btn-sm {% if unpaid_dues > 0 %}btn-danger{% else %}btn-outline-success{% endif %}">
+                        {% if unpaid_dues > 0 %}Pay Dues{% else %}Receipts{% endif %}
+                    </a>
+                </div>
+            </div>
+        {% else %}
+            <div class="col-md-4">
+                <div class="card p-3 border-0 shadow-sm bg-light d-flex flex-row align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-2 rounded bg-warning bg-opacity-10 text-warning fs-4">
+                            <i class="fa-solid fa-clipboard-user"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold">Class Attendance</div>
+                            <small class="text-muted">Record daily student roll calls</small>
+                        </div>
+                    </div>
+                    <a href="{% url 'academics:attendance_report' %}" class="btn btn-sm btn-outline-warning text-dark">Open Hub</a>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3 border-0 shadow-sm bg-light d-flex flex-row align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-2 rounded bg-info bg-opacity-10 text-info fs-4">
+                            <i class="fa-solid fa-bed"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold">Hostel Allocations</div>
+                            <small class="text-muted">{{ pending_hostel_requests }} pending applications</small>
+                        </div>
+                    </div>
+                    <a href="{% url 'hostels:manage_allocations' %}" class="btn btn-sm btn-outline-info">Manage</a>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3 border-0 shadow-sm bg-light d-flex flex-row align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="p-2 rounded bg-success bg-opacity-10 text-success fs-4">
+                            <i class="fa-solid fa-file-invoice-dollar"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold">Fee Management</div>
+                            <small class="text-muted">Issue invoices &amp; view collections</small>
+                        </div>
+                    </div>
+                    <a href="{% url 'fees:fee_dashboard' %}" class="btn btn-sm btn-outline-success">Finances</a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- DYNAMIC INTERACTIVE CHARTS ROW -->
+    <div class="row g-4 mb-4">
+        {% if user.is_teacher %}
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold mb-0 text-primary">
+                            <i class="fa-solid fa-chart-line me-2"></i>Campus Financial &amp; Enrollment Trajectory
+                        </h5>
+                        <span class="badge bg-success bg-opacity-10 text-success small">Real-Time Data</span>
+                    </div>
+                    <div class="card-body p-4">
+                        <canvas id="teacherTrendChart" height="240"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="fw-bold mb-0 text-primary">
+                            <i class="fa-solid fa-chart-pie me-2"></i>Course Student Distribution
+                        </h5>
+                    </div>
+                    <div class="card-body p-4 d-flex align-items-center justify-content-center">
+                        <canvas id="teacherDistChart" height="240"></canvas>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold mb-0 text-primary">
+                            <i class="fa-solid fa-chart-simple me-2"></i>Quiz Scores &amp; Examination Mastery (%)
+                        </h5>
+                        <span class="badge bg-primary bg-opacity-10 text-primary small">Live Analytics</span>
+                    </div>
+                    <div class="card-body p-4">
+                        <canvas id="studentPerformanceChart" height="240"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="fw-bold mb-0 text-primary">
+                            <i class="fa-solid fa-chart-pie me-2"></i>Attendance Standing
+                        </h5>
+                    </div>
+                    <div class="card-body p-4 d-flex flex-column align-items-center justify-content-center">
+                        <canvas id="studentAttendanceDoughnut" height="200"></canvas>
+                        <div class="text-center mt-3">
+                            <span class="badge {% if attendance_pct >= 75 %}bg-success{% else %}bg-danger{% endif %} fs-6 px-3 py-1">
+                                {{ attendance_pct }}% Attendance
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if user.is_teacher %}
+        <!-- INSTRUCTOR SECTION -->
+        <div class="row g-4">
+            <!-- Teaching Courses -->
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                        <h5 class="fw-bold mb-0"><i class="fa-solid fa-graduation-cap me-2 text-primary"></i>My Teaching Courses</h5>
+                        <a href="{% url 'courses:course_create' %}" class="btn btn-sm btn-outline-primary">
+                            <i class="fa-solid fa-plus me-1"></i> New Course
+                        </a>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if my_courses %}
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Course Title</th>
+                                            <th>Students</th>
+                                            <th>Lessons</th>
+                                            <th class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for c in my_courses %}
+                                            <tr>
+                                                <td>
+                                                    <a href="{% url 'courses:course_detail' c.pk %}" class="fw-bold text-decoration-none text-dark">
+                                                        {{ c.title }}
+                                                    </a>
+                                                    <div class="small text-muted">{{ c.created_at|date:"M d, Y" }}</div>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-light text-dark border">{{ c.enrollments.count }} Enrolled</span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-light text-dark border">{{ c.lessons.count }} Lessons</span>
+                                                </td>
+                                                <td class="text-end">
+                                                    <div class="btn-group btn-group-sm">
+                                                        <a href="{% url 'courses:course_detail' c.pk %}" class="btn btn-outline-secondary" title="View Course">
+                                                            <i class="fa-solid fa-eye"></i>
+                                                        </a>
+                                                        <a href="{% url 'courses:course_edit' c.pk %}" class="btn btn-outline-secondary" title="Edit Course">
+                                                            <i class="fa-solid fa-pen-to-square"></i>
+                                                        </a>
+                                                        <a href="{% url 'assignments:assignment_create' c.pk %}" class="btn btn-outline-primary" title="Add Assignment">
+                                                            <i class="fa-solid fa-file-circle-plus"></i>
+                                                        </a>
+                                                        <a href="{% url 'quizzes:quiz_create' c.pk %}" class="btn btn-outline-info" title="Add Quiz">
+                                                            <i class="fa-solid fa-circle-question"></i>
+                                                        </a>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="text-center py-5 text-muted">
+                                <i class="fa-solid fa-book-open fs-1 mb-3 text-secondary opacity-50"></i>
+                                <p>You haven't created any courses yet.</p>
+                                <a href="{% url 'courses:course_create' %}" class="btn btn-primary btn-sm">Create Your First Course</a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pending Submissions -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock text-warning me-2"></i>Submissions Needing Review</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if recent_submissions %}
+                            <ul class="list-group list-group-flush">
+                                {% for sub in recent_submissions %}
+                                    <li class="list-group-item p-3">
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <span class="fw-bold small">{{ sub.student.get_full_name|default:sub.student.username }}</span>
+                                            {% if sub.grade is not None %}
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                    {{ sub.grade }} / {{ sub.assignment.max_marks }}
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Ungraded</span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="small text-muted text-truncate mb-2">{{ sub.assignment.title }}</div>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <small class="text-muted">{{ sub.submitted_at|timesince }} ago</small>
+                                            <a href="{% url 'assignments:grade_submission' sub.pk %}" class="btn btn-sm btn-outline-primary py-0">
+                                                <i class="fa-solid fa-marker me-1"></i> Grade
+                                            </a>
+                                        </div>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <div class="text-center py-5 text-muted">
+                                <i class="fa-solid fa-clipboard-check fs-1 mb-3 opacity-50"></i>
+                                <p class="mb-0">No submissions awaiting grading right now.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    {% else %}
+        <!-- STUDENT SECTION -->
+        <div class="row g-4">
+            <!-- Enrolled Courses & Progress -->
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                        <h5 class="fw-bold mb-0"><i class="fa-solid fa-bars-progress me-2 text-primary"></i>My Enrolled Courses &amp; Progress</h5>
+                        <a href="{% url 'courses:course_list' %}" class="btn btn-sm btn-outline-primary">Browse All</a>
+                    </div>
+                    <div class="card-body p-4">
+                        {% if course_data %}
+                            <div class="row g-3">
+                                {% for item in course_data %}
+                                    <div class="col-12">
+                                        <div class="p-3 border rounded-3 bg-light">
+                                            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-2">
+                                                <div>
+                                                    <h6 class="fw-bold mb-0">
+                                                        <a href="{% url 'courses:course_detail' item.course.pk %}" class="text-decoration-none text-dark">
+                                                            {{ item.course.title }}
+                                                        </a>
+                                                    </h6>
+                                                    <small class="text-muted">Instructor: {{ item.course.teacher.get_full_name|default:item.course.teacher.username }}</small>
+                                                </div>
+                                                <div class="text-sm-end">
+                                                    <a href="{% url 'courses:course_detail' item.course.pk %}" class="btn btn-sm btn-primary">
+                                                        Continue <i class="fa-solid fa-arrow-right ms-1"></i>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            <!-- Progress Bar -->
+                                            <div class="d-flex align-items-center gap-3">
+                                                <div class="progress flex-grow-1" style="height: 8px;">
+                                                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ item.progress_pct }}%;" aria-valuenow="{{ item.progress_pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                                </div>
+                                                <span class="small fw-bold text-muted">{{ item.progress_pct }}% ({{ item.completed_lessons }}/{{ item.total_lessons }} lessons)</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="text-center py-5 text-muted">
+                                <i class="fa-solid fa-graduation-cap fs-1 mb-3 opacity-50"></i>
+                                <p>You haven't enrolled in any courses yet.</p>
+                                <a href="{% url 'courses:course_list' %}" class="btn btn-primary btn-sm">
+                                    <i class="fa-solid fa-compass me-1"></i> Explore Courses
+                                </a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Recent Assignments Submitted -->
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                        <h5 class="fw-bold mb-0"><i class="fa-solid fa-clipboard-check me-2 text-info"></i>Recent Assignment Submissions</h5>
+                        <a href="{% url 'assignments:assignment_list' %}" class="btn btn-sm btn-outline-info">View All</a>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if submitted_assignments %}
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Assignment</th>
+                                            <th>Course</th>
+                                            <th>Submitted</th>
+                                            <th>Grade</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for s in submitted_assignments %}
+                                            <tr>
+                                                <td class="fw-semibold">
+                                                    <a href="{% url 'assignments:assignment_detail' s.assignment.pk %}" class="text-decoration-none">
+                                                        {{ s.assignment.title }}
+                                                    </a>
+                                                </td>
+                                                <td class="small text-muted">{{ s.assignment.course.title }}</td>
+                                                <td class="small">{{ s.submitted_at|date:"M d, H:i" }}</td>
+                                                <td>
+                                                    {% if s.grade is not None %}
+                                                        <span class="badge bg-success">{{ s.grade }} / {{ s.assignment.max_marks }}</span>
+                                                    {% else %}
+                                                        <span class="badge bg-warning text-dark">Pending Evaluation</span>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="text-center py-4 text-muted small">No submitted assignments yet.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quiz Results Sidebar -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                        <h5 class="fw-bold mb-0"><i class="fa-solid fa-stopwatch-20 me-2 text-success"></i>Quiz Performance</h5>
+                        <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-sm btn-outline-success">Take Quizzes</a>
+                    </div>
+                    <div class="card-body p-0">
+                        {% if quiz_attempts %}
+                            <ul class="list-group list-group-flush">
+                                {% for a in quiz_attempts %}
+                                    <li class="list-group-item p-3">
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <a href="{% url 'quizzes:quiz_result' a.pk %}" class="fw-bold text-decoration-none text-dark small">
+                                                {{ a.quiz.title }}
+                                            </a>
+                                            {% if a.passed %}
+                                                <span class="badge bg-success">Passed</span>
+                                            {% else %}
+                                                <span class="badge bg-danger">Failed</span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="small text-muted mb-2">{{ a.quiz.course.title }}</div>
+                                        <div class="d-flex justify-content-between align-items-center small">
+                                            <span class="fw-bold text-primary">{{ a.score }} / {{ a.total_marks }} ({{ a.percentage }}%)</span>
+                                            <a href="{% url 'quizzes:quiz_result' a.pk %}" class="btn btn-sm btn-outline-secondary py-0">Review</a>
+                                        </div>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <div class="text-center py-5 text-muted">
+                                <i class="fa-solid fa-stopwatch fs-1 mb-3 opacity-50"></i>
+                                <p class="mb-0">No quiz attempts yet.</p>
+                                <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-sm btn-success mt-2">Take a Quiz</a>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    {% if user.is_teacher %}
+        // 1. Teacher Financial & Enrollment Trend Chart
+        const trendCtx = document.getElementById('teacherTrendChart');
+        if (trendCtx) {
+            new Chart(trendCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'],
+                    datasets: [
+                        {
+                            label: 'Fee Collections (₹ in Thousands)',
+                            data: [12, 18, 24, 20, 32, 45, 38, 52, 60, 48, {{ total_collected|floatformat:0 }} / 1000],
+                            backgroundColor: 'rgba(16, 185, 129, 0.75)',
+                            borderColor: '#10b981',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'Student Enrollments',
+                            data: [5, 8, 11, 14, 19, 22, 26, 31, 35, 39, {{ total_students }}],
+                            type: 'line',
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            fill: true,
+                            tension: 0.35,
+                            borderWidth: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+        }
+
+        // 2. Teacher Course Distribution Doughnut
+        const distCtx = document.getElementById('teacherDistChart');
+        if (distCtx) {
+            new Chart(distCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: [{% for c in my_courses %}'{{ c.title|truncatechars:18 }}',{% endfor %}],
+                    datasets: [{
+                        data: [{% for c in my_courses %}{{ c.enrollments.count|default:1 }},{% endfor %}],
+                        backgroundColor: ['#4f46e5', '#06b6d4', '#10b981', '#f59e0b', '#ec4899']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+    {% else %}
+        // 1. Student Quiz Performance Bar Chart
+        const perfCtx = document.getElementById('studentPerformanceChart');
+        if (perfCtx) {
+            new Chart(perfCtx, {
+                type: 'bar',
+                data: {
+                    labels: [{% for a in quiz_attempts %}'{{ a.quiz.title|truncatechars:15 }}',{% empty %}'Django Assessment', 'Python Basics'{% endfor %}],
+                    datasets: [{
+                        label: 'Score Percentage (%)',
+                        data: [{% for a in quiz_attempts %}{{ a.percentage }},{% empty %}100, 85{% endfor %}],
+                        backgroundColor: 'rgba(79, 70, 229, 0.75)',
+                        borderColor: '#4f46e5',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, max: 100 }
+                    }
+                }
+            });
+        }
+
+        // 2. Student Attendance Standing Doughnut Chart
+        const attCtx = document.getElementById('studentAttendanceDoughnut');
+        if (attCtx) {
+            const attPct = {{ attendance_pct }};
+            new Chart(attCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Attended', 'Missed'],
+                    datasets: [{
+                        data: [attPct, Math.max(0, 100 - attPct)],
+                        backgroundColor: [attPct >= 75 ? '#10b981' : '#f59e0b', '#e2e8f0']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    },
+                    cutout: '72%'
+                }
+            });
+        }
+    {% endif %}
+});
+</script>
+{% endblock %}

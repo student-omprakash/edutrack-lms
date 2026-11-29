@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Class Timetable — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fa-solid fa-calendar-days text-primary me-2"></i>Weekly Class Timetable</h3>
+      <p class="text-muted mb-0">Browse lecture timings, designated halls, and faculty schedules.</p>
+    </div>
+    <a href="{% url 'academics:overview' %}" class="btn btn-outline-secondary">
+      <i class="fa-solid fa-arrow-left me-1"></i> Academics Hub
+    </a>
+  </div>
+
+  <!-- Day Tabs -->
+  <ul class="nav nav-pills mb-4 gap-2" id="timetableTabs" role="tablist">
+    {% for day in days %}
+      <li class="nav-item" role="presentation">
+        <button class="nav-link {% if forloop.first %}active{% endif %} fw-semibold" id="tab-{{ day }}" data-bs-toggle="pill" data-bs-target="#content-{{ day }}" type="button" role="tab">
+          {{ day }}
+        </button>
+      </li>
+    {% endfor %}
+  </ul>
+
+  <!-- Tab Content -->
+  <div class="tab-content" id="timetableTabsContent">
+    {% for day, slots in schedule_by_day.items %}
+      <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" id="content-{{ day }}" role="tabpanel">
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white py-3">
+            <h5 class="fw-bold mb-0 text-primary">{{ day }} Schedule</h5>
+          </div>
+          <div class="card-body p-0">
+            {% if slots %}
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th style="width: 180px;">Time Window</th>
+                      <th>Course &amp; Subject</th>
+                      <th>Location / Room</th>
+                      <th>Instructor</th>
+                      <th>Program / Semester</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for slot in slots %}
+                      <tr>
+                        <td>
+                          <span class="badge bg-primary bg-opacity-10 text-primary fs-6 px-3 py-2 fw-semibold">
+                            <i class="fa-solid fa-clock me-1"></i> {{ slot.start_time|time:"H:i" }} - {{ slot.end_time|time:"H:i" }}
+                          </span>
+                        </td>
+                        <td>
+                          <div class="fw-bold">{{ slot.course.title }}</div>
+                        </td>
+                        <td>
+                          <span class="badge bg-light text-dark border">
+                            <i class="fa-solid fa-door-open me-1 text-danger"></i> {{ slot.room_number }}
+                          </span>
+                        </td>
+                        <td>
+                          {% if slot.instructor %}
+                            <i class="fa-solid fa-chalkboard-user me-1 text-info"></i> {{ slot.instructor.get_full_name|default:slot.instructor.username }}
+                          {% else %}
+                            <span class="text-muted small">TBA</span>
+                          {% endif %}
+                        </td>
+                        <td>
+                          {% if slot.semester %}
+                            <span class="small text-muted">{{ slot.semester.program.name }} (Sem {{ slot.semester.semester_number }})</span>
+                          {% else %}
+                            <span class="small text-muted">All Cohorts</span>
+                          {% endif %}
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="text-center py-5 text-muted">
+                <i class="fa-solid fa-mug-hot fs-1 mb-2 opacity-50"></i>
+                <p class="mb-0">No lectures scheduled for {{ day }}. Enjoy your study break!</p>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

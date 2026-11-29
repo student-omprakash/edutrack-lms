@@ -1,0 +1,313 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Take Quiz — {{ quiz.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+  .quiz-container { max-width: 800px; margin: 0 auto; }
+  .question-card { display: none; }
+  .question-card.active { display: block; animation: fadeIn 0.25s ease-in-out; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .timer-badge {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+  .timer-warning {
+    color: #ef4444 !important;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .choice-option {
+    cursor: pointer;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    transition: all 0.15s ease;
+    background-color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    user-select: none;
+  }
+  .choice-option:hover {
+    border-color: #818cf8;
+    background-color: #f8fafc;
+  }
+  .choice-option:has(input:checked),
+  .choice-option.selected {
+    border-color: #4f46e5 !important;
+    background-color: #eef2ff !important;
+    box-shadow: 0 2px 10px rgba(79, 70, 229, 0.15);
+  }
+  .choice-input {
+    width: 22px;
+    height: 22px;
+    cursor: pointer;
+    accent-color: #4f46e5;
+  }
+  .choice-label-text {
+    cursor: pointer;
+    margin: 0;
+    font-weight: 500;
+    color: #1e293b;
+    line-height: 1.4;
+  }
+  .q-dot {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    border-radius: 8px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="quiz-container">
+    <!-- Header Card -->
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+          <span class="badge bg-primary bg-opacity-10 text-primary mb-1">
+            <i class="fa-solid fa-graduation-cap me-1"></i> {{ quiz.course.title }}
+          </span>
+          <h4 class="fw-bold mb-0 text-dark">{{ quiz.title }}</h4>
+        </div>
+        <div class="text-end">
+          <div class="small text-muted mb-1"><i class="fa-solid fa-stopwatch me-1 text-danger"></i> Time Left</div>
+          <div class="timer-badge text-primary" id="timer">--:--</div>
+        </div>
+      </div>
+      <!-- Progress Bar -->
+      <div class="px-4 pb-3">
+        <div class="d-flex justify-content-between small text-muted mb-1">
+          <span>Question <strong id="q-current">1</strong> of <strong>{{ questions|length }}</strong></span>
+          <span id="q-answered" class="fw-semibold text-primary">0 answered</span>
+        </div>
+        <div class="progress" style="height: 8px;">
+          <div class="progress-bar" id="progress-bar" style="width: 0%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz Form -->
+    <form method="post" id="quiz-form">
+      {% csrf_token %}
+      {% for question in questions %}
+      <div class="question-card card shadow-sm border-0 mb-3 {% if forloop.first %}active{% endif %}"
+           data-index="{{ forloop.counter0 }}">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge bg-primary px-3 py-2">Question {{ forloop.counter }} of {{ questions|length }}</span>
+            <span class="badge bg-light text-dark border">
+              {{ question.marks }} Mark{% if question.marks != 1 %}s{% endif %} • {{ question.get_question_type_display }}
+            </span>
+          </div>
+
+          <h5 class="fw-bold mb-4 text-dark lh-base">{{ question.text }}</h5>
+
+          <div class="d-flex flex-column gap-3 mb-2">
+            {% for choice in question.choices.all %}
+            <label class="choice-option d-flex align-items-center gap-3 p-3 rounded-3" for="choice_{{ choice.pk }}">
+              <input type="{% if question.question_type == 'single' %}radio{% else %}checkbox{% endif %}"
+                     class="form-check-input choice-input m-0 flex-shrink-0"
+                     name="question_{{ question.pk }}"
+                     id="choice_{{ choice.pk }}"
+                     value="{{ choice.pk }}">
+              <span class="choice-label-text flex-grow-1 fs-6">
+                {{ choice.text }}
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+
+      <!-- Navigation Bar -->
+      <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body p-3 d-flex justify-content-between align-items-center gap-2">
+          <button type="button" class="btn btn-outline-secondary px-3" id="prev-btn" onclick="navigate(-1)" disabled>
+            <i class="fa-solid fa-arrow-left me-1"></i> Prev
+          </button>
+          <div class="d-flex gap-2 flex-wrap justify-content-center" id="q-dots">
+            {% for question in questions %}
+            <button type="button" class="btn btn-sm btn-outline-secondary q-dot"
+                    onclick="goTo({{ forloop.counter0 }})">{{ forloop.counter }}</button>
+            {% endfor %}
+          </div>
+          <button type="button" class="btn btn-outline-primary px-3" id="next-btn" onclick="navigate(1)">
+            Next <i class="fa-solid fa-arrow-right ms-1"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <div class="d-grid mb-5">
+        <button type="button" class="btn btn-success btn-lg py-3 fw-bold shadow-sm" onclick="handleSubmit()">
+          <i class="fa-solid fa-paper-plane me-2"></i> Submit Quiz
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  const totalQ = {{ questions|length }};
+  let currentQ = 0;
+  const timeLimitMs = {{ quiz.time_limit }} * 60 * 1000;
+  let endTime = Date.now() + timeLimitMs;
+
+  // 1. Timer Logic
+  const timerEl = document.getElementById('timer');
+  function updateTimer() {
+    const remaining = endTime - Date.now();
+    if (remaining <= 0) {
+      timerEl.textContent = '00:00';
+      timerEl.classList.add('timer-warning');
+      alert('Time is up! Submitting your answers automatically.');
+      document.getElementById('quiz-form').submit();
+      return;
+    }
+    const mins = Math.floor(remaining / 60000);
+    const secs = Math.floor((remaining % 60000) / 1000);
+    timerEl.textContent = String(mins).padStart(2,'0') + ':' + String(secs).padStart(2,'0');
+    if (remaining < 60000) {
+      timerEl.classList.add('timer-warning');
+    } else {
+      timerEl.classList.remove('timer-warning');
+    }
+  }
+  updateTimer();
+  const timerInterval = setInterval(updateTimer, 1000);
+
+  // 2. Choice Selection Logic
+  window.selectChoice = function(choiceId) {
+    const input = document.getElementById('choice_' + choiceId);
+    if (!input) return;
+    if (input.type === 'radio') {
+      input.checked = true;
+    } else {
+      input.checked = !input.checked;
+    }
+    handleRadioCheck(input);
+  };
+
+  window.handleRadioCheck = function(input) {
+    const card = input.closest('.question-card');
+    if (card) {
+      card.querySelectorAll('.choice-option').forEach(opt => {
+        const inp = opt.querySelector('.choice-input');
+        if (inp && inp.checked) {
+          opt.classList.add('selected');
+        } else {
+          opt.classList.remove('selected');
+        }
+      });
+    }
+    updateAnsweredSummary();
+  };
+
+  // Sync inputs on load
+  document.querySelectorAll('.choice-input').forEach(input => {
+    input.addEventListener('change', function() {
+      handleRadioCheck(this);
+    });
+  });
+
+  // 3. Navigation
+  window.navigate = function(dir) {
+    goTo(currentQ + dir);
+  };
+
+  window.goTo = function(idx) {
+    if (idx < 0 || idx >= totalQ) return;
+    const cards = document.querySelectorAll('.question-card');
+    cards[currentQ].classList.remove('active');
+    currentQ = idx;
+    cards[currentQ].classList.add('active');
+
+    document.getElementById('q-current').textContent = currentQ + 1;
+    document.getElementById('prev-btn').disabled = (currentQ === 0);
+    document.getElementById('next-btn').disabled = (currentQ === totalQ - 1);
+
+    updateProgress();
+  };
+
+  function updateProgress() {
+    const bar = document.getElementById('progress-bar');
+    bar.style.width = ((currentQ + 1) / totalQ * 100) + '%';
+    
+    // Highlight current dot
+    document.querySelectorAll('.q-dot').forEach((d, i) => {
+      d.classList.toggle('btn-primary', i === currentQ);
+      d.classList.toggle('text-white', i === currentQ);
+    });
+  }
+
+  function updateAnsweredSummary() {
+    let answeredCount = 0;
+    const cards = document.querySelectorAll('.question-card');
+    cards.forEach((card, idx) => {
+      const hasAnswer = card.querySelectorAll('.choice-input:checked').length > 0;
+      const dot = document.querySelectorAll('.q-dot')[idx];
+      if (hasAnswer) {
+        answeredCount++;
+        dot.classList.add('btn-success', 'border-success');
+        dot.classList.remove('btn-outline-secondary');
+      } else {
+        dot.classList.remove('btn-success', 'border-success');
+        if (idx !== currentQ) {
+          dot.classList.add('btn-outline-secondary');
+        }
+      }
+    });
+    document.getElementById('q-answered').textContent = answeredCount + ' of ' + totalQ + ' answered';
+  }
+
+  // 4. Submit confirmation
+  window.handleSubmit = function() {
+    let answeredCount = 0;
+    document.querySelectorAll('.question-card').forEach(card => {
+      if (card.querySelectorAll('.choice-input:checked').length > 0) {
+        answeredCount++;
+      }
+    });
+
+    const unanswered = totalQ - answeredCount;
+    if (unanswered > 0) {
+      if (!confirm(`You still have ${unanswered} unanswered question(s). Are you sure you want to submit?`)) {
+        return;
+      }
+    } else {
+      if (!confirm('Submit your quiz now? You cannot change your answers after submission.')) {
+        return;
+      }
+    }
+    clearInterval(timerInterval);
+    document.getElementById('quiz-form').submit();
+  };
+
+  // Initial call
+  goTo(0);
+  document.querySelectorAll('.choice-input:checked').forEach(input => {
+    handleRadioCheck(input);
+  });
+})();
+</script>
+{% endblock %}

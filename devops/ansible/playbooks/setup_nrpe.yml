@@ -1,0 +1,90 @@
+# ============================================================
+# playbooks/setup_nrpe.yml — Install NRPE Agent on App Server
+# ============================================================
+# NRPE (Nagios Remote Plugin Executor) must be installed on
+# the APP SERVER so Nagios can remotely run checks (CPU, RAM,
+# Disk, process checks).
+#
+# HOW TO RUN:
+#   ansible-playbook -i inventory.ini playbooks/setup_nrpe.yml
+# ============================================================
+
+---
+- name: Install NRPE Agent on Application Server
+  hosts: app_servers
+  become: true
+
+  vars:
+    nagios_server_ip: "{{ hostvars[groups['monitoring_servers'][0]]['ansible_host'] | default(groups['monitoring_servers'][0]) }}"
+
+  tasks:
+
+    - name: Install NRPE and Nagios plugins
+      ansible.builtin.apt:
+        name:
+          - nagios-nrpe-server
+          - monitoring-plugins
+          - monitoring-plugins-basic
+          - monitoring-plugins-standard
+          - sysstat               # For CPU/memory stats
+        state: present
+        update_cache: true
+
+    - name: Deploy custom RAM memory check script
+      ansible.builtin.copy:
+        dest: /usr/local/bin/check_mem.sh
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          # Nagios plugin to check RAM utilization (%)
+          WARN=${1:-85}
+          CRIT=${2:-95}
+          USED_PCT=$(free | awk '/Mem:/ {printf("%.0f", ($3/$2)*100)}')
+          TOTAL_MB=$(free -m | awk '/Mem:/ {print $2}')
+          USED_MB=$(free -m | awk '/Mem:/ {print $3}')
+          if [ "$USED_PCT" -ge "$CRIT" ]; then
+            echo "CRITICAL - Memory usage is ${USED_PCT}% (${USED_MB}MB/${TOTAL_MB}MB)|mem_pct=${USED_PCT}%;${WARN};${CRIT};0;100"
+            exit 2
+          elif [ "$USED_PCT" -ge "$WARN" ]; then
+            echo "WARNING - Memory usage is ${USED_PCT}% (${USED_MB}MB/${TOTAL_MB}MB)|mem_pct=${USED_PCT}%;${WARN};${CRIT};0;100"
+            exit 1
+          else
+            echo "OK - Memory usage is ${USED_PCT}% (${USED_MB}MB/${TOTAL_MB}MB)|mem_pct=${USED_PCT}%;${WARN};${CRIT};0;100"
+            exit 0
+          fi
+
+    - name: Configure NRPE to allow connections from Nagios server
+      ansible.builtin.lineinfile:
+        path: /etc/nagios/nrpe.cfg
+        regexp: "^allowed_hosts="
+        line: "allowed_hosts=127.0.0.1,{{ nagios_server_ip }}"
+
+    - name: Add custom NRPE check commands
+      ansible.builtin.blockinfile:
+        path: /etc/nagios/nrpe.cfg
+        marker: "# {mark} ANSIBLE MANAGED CUSTOM CHECKS"
+        block: |
+          # CPU load — warning at 80% / critical at 90% load threshold (for 1-vCPU t2.micro)
+          command[check_cpu]=/usr/lib/nagios/plugins/check_load -w 0.8,0.8,0.8 -c 0.9,0.9,0.9
+
+          # RAM/Memory — warning at 85%, critical at 95%
+          command[check_mem]=/usr/local/bin/check_mem.sh 85 95
+
+          # Disk space — warning at 80% used (20% free), critical at 90% used (10% free)
+          command[check_disk]=/usr/lib/nagios/plugins/check_disk -w 20% -c 10% -p /
+
+          # Nginx process check
+          command[check_nginx_process]=/usr/lib/nagios/plugins/check_procs -c 1: -w 1: -C nginx
+
+          # Gunicorn process check (matches lms_project.wsgi command args)
+          command[check_gunicorn_process]=/usr/lib/nagios/plugins/check_procs -c 1: -w 1: -a "lms_project.wsgi"
+
+    - name: Restart NRPE service
+      ansible.builtin.systemd:
+        name: nagios-nrpe-server
+        state: restarted
+        enabled: true
+
+    - name: NRPE setup complete
+      ansible.builtin.debug:
+        msg: "✅ NRPE agent installed on app server. Nagios can now run remote checks."

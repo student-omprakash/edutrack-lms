@@ -1,0 +1,48 @@
+# ============================================================
+# roles/gunicorn/templates/gunicorn.service.j2
+# ============================================================
+# This creates a systemd service file for Gunicorn.
+# systemd is the Linux process manager — it starts, stops,
+# and monitors services like Gunicorn automatically.
+#
+# WHAT EACH SECTION MEANS:
+#   [Unit]    — service description and dependencies
+#   [Service] — how to start/stop the service
+#   [Install] — when to auto-start (multi-user.target = on boot)
+# ============================================================
+
+[Unit]
+Description=EduTrack LMS — Gunicorn WSGI Server
+# Start only after the network is fully ready
+After=network.target
+
+[Service]
+# Run as the ubuntu user (not root — safer)
+User={{ app_user }}
+Group={{ app_group }}
+
+# Change to your project directory before starting
+WorkingDirectory={{ app_dir }}
+
+# Load environment variables from .env file
+EnvironmentFile={{ app_dir }}/.env
+
+# The actual command to start Gunicorn:
+# - venv/bin/gunicorn  → use the venv's gunicorn, not system-wide
+# - workers 3          → 3 parallel worker processes
+# - bind 127.0.0.1:8000 → listen only on localhost (Nginx will proxy to this)
+# - lms_project.wsgi:application → Django WSGI entry point
+ExecStart={{ venv_dir }}/bin/gunicorn \
+    --workers {{ gunicorn_workers }} \
+    --bind {{ gunicorn_bind }} \
+    --access-logfile /var/log/gunicorn/access.log \
+    --error-logfile /var/log/gunicorn/error.log \
+    {{ gunicorn_wsgi }}
+
+# Automatically restart if Gunicorn crashes
+Restart=always
+RestartSec=3
+
+[Install]
+# Start this service when the server boots in normal mode
+WantedBy=multi-user.target

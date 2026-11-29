@@ -1,0 +1,13 @@
+# ============================================================
+# roles/gunicorn/handlers/main.yml — Gunicorn Handlers
+# ============================================================
+# Handlers only run when NOTIFIED by a task (e.g. when
+# the service config changes). This avoids unnecessary restarts.
+# ============================================================
+
+---
+- name: Restart Gunicorn
+  ansible.builtin.systemd:
+    name: gunicorn
+    state: restarted
+    daemon_reload: true

@@ -1,0 +1,103 @@
+# ============================================================
+# roles/django/tasks/main.yml — Django App Setup
+# ============================================================
+# This role handles everything Django-related:
+#   - System package installation
+#   - Code cloning from GitHub
+#   - Virtual environment & pip packages
+#   - .env file creation
+#   - Database migrations
+#   - Static file collection
+# ============================================================
+
+---
+# ── Step 1: Update system package list ──────────────────────
+- name: Update apt package cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600    # Only update if cache is older than 1 hour
+
+# ── Step 2: Install required system packages ─────────────────
+- name: Install system dependencies
+  ansible.builtin.apt:
+    name:
+      - python3                 # Python 3 interpreter
+      - python3-pip             # Python package installer
+      - python3-venv            # Virtual environment tool
+      - python3-dev             # Python headers (needed to compile some packages)
+      - git                     # To clone your project from GitHub
+      - nginx                   # Web server / reverse proxy
+      - libpq-dev               # PostgreSQL client (future-proofing)
+      - curl                    # For health checks
+      - build-essential         # C compiler (some pip packages need it)
+    state: present
+    update_cache: true
+
+# ── Step 3: Clone Django project from GitHub ─────────────────
+- name: Clone or pull EduTrack LMS from GitHub
+  ansible.builtin.git:
+    repo: "{{ github_repo_url }}"      # From group_vars/all.yml
+    dest: "{{ app_dir }}"              # /home/ubuntu/edutrack-lms
+    version: "{{ github_branch }}"    # main branch
+    force: true                        # Overwrite local tracked changes (idempotent)
+  become_user: "{{ app_user }}"        # Clone as ubuntu user, not root
+  notify: Restart Gunicorn             # Restart app when new code is pulled
+
+# ── Step 4: Create Python virtual environment ─────────────────
+- name: Create Python virtual environment
+  ansible.builtin.command:
+    cmd: "python3 -m venv {{ venv_dir }}"
+    creates: "{{ venv_dir }}/bin/activate"   # Only run if venv doesn't exist
+  become_user: "{{ app_user }}"
+
+# ── Step 5: Install Python dependencies ──────────────────────
+- name: Install Python packages from requirements.txt
+  ansible.builtin.pip:
+    requirements: "{{ app_dir }}/requirements.txt"
+    virtualenv: "{{ venv_dir }}"          # Install into the venv, not system Python
+    state: present
+  become_user: "{{ app_user }}"
+
+# ── Step 6: Create .env file on the server (idempotent) ──────
+# Creates .env on first deploy; preserves existing SECRET_KEY on re-deploys
+- name: Check if .env already exists on server
+  ansible.builtin.stat:
+    path: "{{ app_dir }}/.env"
+  register: env_file
+
+- name: Create production .env file
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../templates/env.j2"
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0600"                          # Only owner can read this file
+  when: not env_file.stat.exists or (secret_key is defined and secret_key | length > 0)
+  notify: Restart Gunicorn
+
+# ── Step 7: Run Django database migrations ───────────────────
+- name: Run Django database migrations
+  ansible.builtin.command:
+    cmd: "{{ venv_dir }}/bin/python manage.py migrate --noinput"
+    chdir: "{{ app_dir }}"               # Run from project directory
+  become_user: "{{ app_user }}"
+  environment:
+    DJANGO_SETTINGS_MODULE: "{{ django_settings_module }}"
+
+# ── Step 8: Collect static files ─────────────────────────────
+# This copies all CSS/JS/images to staticfiles/ directory for Nginx to serve
+- name: Collect Django static files
+  ansible.builtin.command:
+    cmd: "{{ venv_dir }}/bin/python manage.py collectstatic --noinput"
+    chdir: "{{ app_dir }}"
+  become_user: "{{ app_user }}"
+  environment:
+    DJANGO_SETTINGS_MODULE: "{{ django_settings_module }}"
+
+# ── Step 9: Set correct file permissions ─────────────────────
+- name: Set ownership of app directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    recurse: true              # Apply to all files and subdirectories

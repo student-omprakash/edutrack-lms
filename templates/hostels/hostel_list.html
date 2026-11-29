@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Hostel Accommodations — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Banner -->
+  <div class="card border-0 text-white mb-4" style="background: linear-gradient(135deg, #0e7490 0%, #06b6d4 100%);">
+    <div class="card-body p-4 p-md-5">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="badge bg-light text-dark px-3 py-2 fw-semibold rounded-pill mb-2">
+            <i class="fa-solid fa-bed me-1"></i> Campus Residence
+          </span>
+          <h2 class="fw-bold mb-1">Hostel Allocation &amp; Housing</h2>
+          <p class="text-white-50 mb-0">Modern campus hostels with 24/7 security, high-speed Wi-Fi, study halls, and dining facilities.</p>
+        </div>
+        <div class="d-flex gap-2">
+          {% if user.is_student %}
+            <a href="{% url 'hostels:my_hostel' %}" class="btn btn-light fw-bold text-dark shadow-sm">
+              <i class="fa-solid fa-key me-1"></i> My Hostel Room
+            </a>
+          {% endif %}
+          {% if user.is_teacher %}
+            <a href="{% url 'hostels:manage_allocations' %}" class="btn btn-light fw-bold text-dark shadow-sm">
+              <i class="fa-solid fa-clipboard-list me-1"></i> Manage Allocations
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Current Allocation Alert for Student -->
+  {% if my_allocation %}
+    <div class="alert alert-info d-flex justify-content-between align-items-center mb-4 shadow-sm">
+      <div class="d-flex align-items-center gap-3">
+        <i class="fa-solid fa-house-chimney fs-3 text-info"></i>
+        <div>
+          <div class="fw-bold">Your Room Status: <span class="badge bg-primary">{{ my_allocation.get_status_display }}</span></div>
+          <small class="text-muted">{{ my_allocation.room.hostel.name }} &mdash; Room {{ my_allocation.room.room_number }} (Floor {{ my_allocation.room.floor }})</small>
+        </div>
+      </div>
+      <a href="{% url 'hostels:my_hostel' %}" class="btn btn-sm btn-primary">
+        View Details <i class="fa-solid fa-arrow-right ms-1"></i>
+      </a>
+    </div>
+  {% endif %}
+
+  <!-- Hostels List -->
+  <div class="row g-4">
+    {% for hostel in hostels %}
+      <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+          <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div>
+              <h5 class="fw-bold mb-0 text-primary">{{ hostel.name }}</h5>
+              <span class="badge {% if hostel.hostel_type == 'Boys' %}bg-primary{% elif hostel.hostel_type == 'Girls' %}bg-danger{% else %}bg-info text-dark{% endif %}">
+                {{ hostel.get_hostel_type_display }}
+              </span>
+            </div>
+            <div class="text-end">
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fw-bold">
+                {{ hostel.available_beds }} Beds Available
+              </span>
+            </div>
+          </div>
+          <div class="card-body">
+            <p class="text-secondary small">{{ hostel.description|default:"Well-maintained residential facility with round-the-clock security and power backup." }}</p>
+            
+            <div class="d-flex flex-wrap gap-3 small text-muted mb-3 pb-3 border-bottom">
+              <div><i class="fa-solid fa-user-shield me-1 text-primary"></i> <strong>Warden:</strong> {{ hostel.warden_name }}</div>
+              {% if hostel.warden_phone %}
+                <div><i class="fa-solid fa-phone me-1 text-success"></i> {{ hostel.warden_phone }}</div>
+              {% endif %}
+              <div><i class="fa-solid fa-location-dot me-1 text-danger"></i> {{ hostel.address }}</div>
+            </div>
+
+            <!-- Rooms in Hostel -->
+            <h6 class="fw-bold small text-muted text-uppercase mb-3">Available Room Types:</h6>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0">
+                <thead class="table-light small">
+                  <tr>
+                    <th>Room</th>
+                    <th>Type</th>
+                    <th>Capacity</th>
+                    <th>Fee/Sem</th>
+                    <th class="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for room in hostel.rooms.all %}
+                    <tr>
+                      <td class="fw-bold">{{ room.room_number }} (Fl. {{ room.floor }})</td>
+                      <td><span class="badge bg-light text-dark border">{{ room.get_room_type_display }}</span></td>
+                      <td>
+                        <span class="small {% if room.vacancies > 0 %}text-success fw-bold{% else %}text-danger{% endif %}">
+                          {{ room.current_occupancy }}/{{ room.capacity }} ({{ room.vacancies }} left)
+                        </span>
+                      </td>
+                      <td class="fw-bold text-primary">₹{{ room.fee_per_semester|floatformat:0 }}</td>
+                      <td class="text-end">
+                        {% if user.is_student %}
+                          {% if room.vacancies > 0 %}
+                            <a href="{% url 'hostels:apply_room' room.pk %}" class="btn btn-sm btn-outline-primary py-0">
+                              Apply
+                            </a>
+                          {% else %}
+                            <span class="badge bg-secondary">Full</span>
+                          {% endif %}
+                        {% else %}
+                          <span class="small text-muted">{{ room.vacancies }} free</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% empty %}
+                    <tr>
+                      <td colspan="5" class="text-center text-muted small py-2">No rooms listed in this hostel yet.</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12">
+        <div class="card p-5 text-center text-muted">
+          <i class="fa-solid fa-hotel display-4 mb-3 opacity-50"></i>
+          <h5>No hostel facilities configured yet.</h5>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

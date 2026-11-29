@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Submit - {{ assignment.title }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      <!-- Assignment Info Card -->
+      <div class="card shadow-sm mb-4 border-primary">
+        <div class="card-header bg-primary text-white">
+          <h5 class="mb-0 fw-bold">
+            <i class="bi bi-journal-text me-2"></i>{{ assignment.title }}
+          </h5>
+          <small>Course: {{ assignment.course.title }}</small>
+        </div>
+        <div class="card-body">
+          <div class="row g-2 mb-2">
+            <div class="col-sm-6">
+              <i class="bi bi-calendar-event text-muted me-1"></i>
+              <strong>Due:</strong> {{ assignment.due_date|date:"M d, Y H:i" }}
+            </div>
+            <div class="col-sm-6">
+              <i class="bi bi-award text-muted me-1"></i>
+              <strong>Max Marks:</strong> {{ assignment.max_marks }}
+            </div>
+          </div>
+          <p class="mb-0 text-muted small">{{ assignment.description|truncatechars:200 }}</p>
+        </div>
+      </div>
+
+      <!-- Existing Submission Notice -->
+      {% if existing %}
+        <div class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+          <i class="bi bi-arrow-repeat fs-4 me-3"></i>
+          <div>
+            <strong>Resubmitting</strong> — You previously submitted on
+            <strong>{{ existing.submitted_at|date:"M d, Y H:i" }}</strong>.
+            Submitting again will update your previous answer.
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Submission Form -->
+      <div class="card shadow-sm">
+        <div class="card-header bg-light fw-bold">
+          <i class="bi bi-upload me-2"></i>
+          {% if existing %}Update Your Submission{% else %}Your Submission{% endif %}
+        </div>
+        <div class="card-body p-4">
+          <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            <div class="mb-4">
+              <label for="{{ form.text_answer.id_for_label }}" class="form-label fw-semibold">
+                <i class="bi bi-pencil-square me-1"></i>Text Answer
+              </label>
+              {{ form.text_answer }}
+              {% if form.text_answer.errors %}
+                <div class="invalid-feedback d-block">{{ form.text_answer.errors }}</div>
+              {% endif %}
+              <div class="form-text">Type your answer in the box above. You can also attach a file below.</div>
+            </div>
+
+            <div class="mb-4">
+              <label for="{{ form.file.id_for_label }}" class="form-label fw-semibold">
+                <i class="bi bi-paperclip me-1"></i>Attach File <span class="text-muted fw-normal">(optional)</span>
+              </label>
+              {{ form.file }}
+              {% if form.file.errors %}
+                <div class="invalid-feedback d-block">{{ form.file.errors }}</div>
+              {% endif %}
+              {% if existing and existing.file %}
+                <div class="form-text">
+                  Current file:
+                  <a href="{{ existing.file.url }}" target="_blank" class="text-decoration-none">
+                    <i class="bi bi-file-earmark-arrow-down me-1"></i>Download existing file
+                  </a>
+                  — Upload a new file to replace it.
+                </div>
+              {% else %}
+                <div class="form-text">Accepted: PDF, DOC, DOCX, images, ZIP, etc.</div>
+              {% endif %}
+            </div>
+
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-success px-4">
+                <i class="bi bi-check-circle me-1"></i>
+                {% if existing %}Update Submission{% else %}Submit Assignment{% endif %}
+              </button>
+              <a href="{% url 'assignments:assignment_detail' assignment.pk %}" class="btn btn-outline-secondary">
+                Cancel
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
