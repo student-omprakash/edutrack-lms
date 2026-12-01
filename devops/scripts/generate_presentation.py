@@ -208,6 +208,9 @@ def set_white_bg(slide):
 def add_text_box(slide, left, top, width, height, text, font_name=FONT_SANS, font_size=15,
                  bold=False, italic=False, color=RGB_BODY, align=PP_ALIGN.LEFT, line_spacing=1.18):
     tb = slide.shapes.add_textbox(left, top, width, height)
+    tb.fill.background()
+    tb.line.fill.background()
+    tb.shadow.inherit = False
     tf = tb.text_frame
     tf.word_wrap = True
     tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
@@ -622,13 +625,13 @@ def create_presentation(output_path):
 
     grid_s7 = [
         ("01", "inventory.ini", "Maps Managed Node IPs\n(13.203.86.239 & .69)\nwith edutrack-key.pem."),
-        ("02", "deploy.yml", "Main playbook applying\ndjango, gunicorn & nginx\nroles cleanly over SSH."),
-        ("03", "Role: django", "Clones GitHub, sets venv,\nmigrates DB, collects 131\nstatic files & sets perms."),
+        ("02", "deploy.yml", "Main playbook running\ndjango, gunicorn & nginx\nroles cleanly over SSH."),
+        ("03", "Role: django", "Clones GitHub, sets\nvenv, runs migrate &\ncollectstatic (131 files)."),
         ("04", "Role: gunicorn", "Configures systemd unit\n(3 workers on :8000)\nwith 3s auto-restart."),
-        ("05", "Role: nginx", "Routes /static/ directly &\nreverse-proxies dynamic\nDjango traffic safely."),
-        ("06", "Idempotency", "Running 1x or 100x keeps\nexact desired state & never\nwipes existing DB data."),
-        ("07", "Continuous\nEnforcement", "Scheduled cron / ansible-\npull / Nagios handlers\neliminate config drift."),
-        ("08", "Monitoring\nPlaybooks", "setup_nrpe.yml & setup_\nnagios.yml automate full\n24/7 observability."),
+        ("05", "Role: nginx", "Serves /static/ directly\n& reverse-proxies\nDjango traffic safely."),
+        ("06", "Idempotency", "Running 1x or 100x\nkeeps exact state &\npreserves DB data."),
+        ("07", "Continuous\nEnforcement", "Cron / ansible-pull /\nNagios handlers stop\nconfiguration drift."),
+        ("08", "Monitoring\nPlaybooks", "setup_nrpe.yml &\nsetup_nagios.yml deploy\nfull 24/7 observability."),
     ]
     add_hline(s7, Inches(0.75), Inches(4.68), Inches(11.83), color=RGB_GRAY_LINE, thickness=Inches(0.015))
     for i in range(1, 4):
@@ -719,17 +722,17 @@ def create_presentation(output_path):
 
     # Right Half: Nine operational health checks with live observed proof
     add_text_box(s9, Inches(6.90), Inches(2.22), Inches(5.7), Inches(0.45),
-                 "Nine verified live health checks (All OK)", font_name=FONT_SERIF, font_size=20.5, bold=True, color=RGB_TEAL)
+                 "Nine verified live health checks", font_name=FONT_SERIF, font_size=20.5, bold=True, color=RGB_TEAL)
 
-    add_text_box(s9, Inches(6.90), Inches(2.78), Inches(2.75), Inches(0.68),
+    add_text_box(s9, Inches(6.90), Inches(2.84), Inches(2.75), Inches(0.68),
                  "Infrastructure\nchecks (NRPE)", font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_TEAL, line_spacing=1.15)
-    add_text_box(s9, Inches(6.90), Inches(3.54), Inches(2.75), Inches(2.3),
+    add_text_box(s9, Inches(6.90), Inches(3.60), Inches(2.75), Inches(2.3),
                  "• CPU load: 0.00–0.14\n  (Warn 80% / Crit 90%)\n• RAM: 31% via check_mem\n  (Warn 85% / Crit 95%)\n• Disk: 87% free (80/90%)\n• Ping & SSH (:22)",
                  font_name=FONT_SANS, font_size=14.5, color=RGB_BODY, line_spacing=1.30)
 
-    add_text_box(s9, Inches(9.85), Inches(2.78), Inches(2.75), Inches(0.68),
+    add_text_box(s9, Inches(9.85), Inches(2.84), Inches(2.75), Inches(0.68),
                  "Service checks\n(Web & App)", font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_TEAL, line_spacing=1.15)
-    add_text_box(s9, Inches(9.85), Inches(3.54), Inches(2.75), Inches(2.3),
+    add_text_box(s9, Inches(9.85), Inches(3.60), Inches(2.75), Inches(2.3),
                  "• HTTP Nginx (:80)\n• Django LMS / (200 OK)\n• Nginx: 3 active procs\n• Gunicorn: 4 WSGI procs\n• Dashboard: /nagios/",
                  font_name=FONT_SANS, font_size=14.5, color=RGB_BODY, line_spacing=1.30)
 
