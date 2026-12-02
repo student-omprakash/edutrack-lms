@@ -57,6 +57,15 @@ resource "aws_security_group" "app_sg" {
     # In production: restrict to monitoring server IP only
   }
 
+  # Allow ICMP Ping — needed for Nagios check-host-alive and check_ping
+  ingress {
+    description = "ICMP Ping for Nagios availability check"
+    from_port   = -1
+    to_port     = -1
+    protocol    = "icmp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   # Allow all outgoing traffic — server can download packages, etc.
   egress {
     description = "All outbound traffic"
