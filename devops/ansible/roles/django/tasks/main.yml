@@ -75,6 +75,13 @@
   when: not env_file.stat.exists or (secret_key is defined and secret_key | length > 0)
   notify: Restart Gunicorn
 
+- name: Ensure ALLOWED_HOSTS in .env matches current EC2 IP
+  ansible.builtin.lineinfile:
+    path: "{{ app_dir }}/.env"
+    regexp: "^ALLOWED_HOSTS="
+    line: "ALLOWED_HOSTS={{ inventory_hostname }},localhost,127.0.0.1"
+  notify: Restart Gunicorn
+
 # ── Step 7: Run Django database migrations ───────────────────
 - name: Run Django database migrations
   ansible.builtin.command:
