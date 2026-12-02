@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Generate EduTrack_LMS_DevOps_Presentation.pptx matching the exact editorial
-style, typography (Rockwell + Avenir Next), color palette, layout templates,
-icons, and diagrams from the user's reference PDF, populated with strong
-project-specific DevOps & AWS content (EC2 machines, Control vs Managed nodes,
-exact Terraform/Ansible/Nagios files, Continuous Enforcement, and Live Proof).
+Generate EduTrack_LMS_DevOps_Presentation.pptx (17 slides, 16:9 widescreen)
+using the clean light editorial theme (Rockwell + Avenir Next, pure white
+background, charcoal ink, deep teal subheadings, warm gold accents, and crisp
+vector/native diagrams), containing the complete technical walkthrough,
+DevOps Data Flow Diagram (DFD), AWS EC2 & Node architecture, Terraform/Ansible/
+Nagios files, 4 live practical proofs, security, and future scope.
 """
 
 import math
@@ -19,8 +20,9 @@ from pptx.enum.shapes import MSO_SHAPE
 
 
 ASSET_DIR = "/tmp/edutrack_ppt_assets"
+TOTAL_SLIDES = 17
 
-# Exact Color Palette from Reference Slides
+# Exact Color Palette
 RGB_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
 RGB_INK = RGBColor(0x22, 0x28, 0x31)
 RGB_BODY = RGBColor(0x2D, 0x33, 0x3B)
@@ -30,6 +32,9 @@ RGB_OCHRE = RGBColor(0x9A, 0x5B, 0x25)
 RGB_GRAY_LINE = RGBColor(0xD9, 0xD9, 0xD9)
 RGB_GRAY_TEXT = RGBColor(0x5A, 0x62, 0x70)
 RGB_PAGE_NUM = RGBColor(0x9C, 0xA3, 0xAF)
+RGB_SOFT_BG = RGBColor(0xF8, 0xFA, 0xFC)
+RGB_GREEN = RGBColor(0x15, 0x80, 0x3D)
+RGB_RED = RGBColor(0xB9, 0x1C, 0x1C)
 
 FONT_SERIF = "Rockwell"
 FONT_SANS = "Avenir Next"
@@ -152,7 +157,7 @@ def generate_assets():
     d.line([204, 126, 204, 154], fill=gold, width=stroke)
     _save_supersampled(im, os.path.join(ASSET_DIR, "icon_key.png"))
 
-    # 10. Circular 4-Chevron Ring Diagram (Slide 9)
+    # 10. Circular 4-Chevron Ring Diagram
     size = 800
     ring_img = Image.new("RGBA", (size, size), (255, 255, 255, 0))
     dr = ImageDraw.Draw(ring_img)
@@ -273,37 +278,40 @@ def add_num_box(slide, left, top, num_str, width=Inches(0.68), height=Inches(0.5
     return box
 
 
-def add_slide_header(slide, eyebrow, title, page_num=None, title_color=RGB_INK, title_size=33, gold_bar_top=Inches(2.15)):
+def add_slide_header(slide, eyebrow, title, page_num=None, title_color=RGB_INK, title_size=32, gold_bar_top=Inches(2.12)):
     set_white_bg(slide)
-    add_text_box(slide, Inches(0.75), Inches(0.58), Inches(11.0), Inches(0.32),
+    add_text_box(slide, Inches(0.75), Inches(0.55), Inches(11.5), Inches(0.32),
                  eyebrow.upper(), font_name=FONT_SANS, font_size=11.5, color=RGB_OCHRE)
-    add_text_box(slide, Inches(0.75), Inches(0.92), Inches(11.83), Inches(1.25),
+    add_text_box(slide, Inches(0.75), Inches(0.88), Inches(11.83), Inches(1.25),
                  title, font_name=FONT_SERIF, font_size=title_size, bold=True, color=title_color, line_spacing=1.10)
     add_gold_bar(slide, Inches(0.75), gold_bar_top)
     if page_num is not None:
-        add_text_box(slide, Inches(0.75), Inches(7.02), Inches(1.0), Inches(0.3),
-                     page_num, font_name=FONT_SANS, font_size=12, color=RGB_PAGE_NUM)
+        add_text_box(slide, Inches(0.75), Inches(7.02), Inches(1.4), Inches(0.3),
+                     f"{page_num:02d} / {TOTAL_SLIDES}", font_name=FONT_SANS, font_size=11.5, color=RGB_PAGE_NUM)
 
 
-def add_arch_node(slide, left, top, width, height, label, font_size=13.5, border_color=RGB_INK, bold=False, radius=0.14):
+def add_arch_node(slide, left, top, width, height, label, font_size=13, border_color=RGB_INK,
+                  bold=False, radius=0.14, fill_color=RGB_WHITE, text_color=RGB_INK):
     shape = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, top, width, height)
     shape.adjustments[0] = radius
     shape.fill.solid()
-    shape.fill.fore_color.rgb = RGB_WHITE
+    shape.fill.fore_color.rgb = fill_color
     shape.line.color.rgb = border_color
-    shape.line.width = Pt(1.25)
+    shape.line.width = Pt(1.3)
     tf = shape.text_frame
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
     tf.word_wrap = True
     tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
-    p = tf.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    r = p.add_run()
-    r.text = label
-    r.font.name = FONT_SANS
-    r.font.size = Pt(font_size)
-    r.font.bold = bold
-    r.font.color.rgb = RGB_INK
+    lines = label.split("\n")
+    for idx, ln in enumerate(lines):
+        p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
+        p.alignment = PP_ALIGN.CENTER
+        r = p.add_run()
+        r.text = ln
+        r.font.name = FONT_SANS
+        r.font.size = Pt(font_size)
+        r.font.bold = bold
+        r.font.color.rgb = text_color
     return shape
 
 
@@ -353,26 +361,27 @@ def create_presentation(output_path):
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
-    blank_layout = prs.slide_layouts[6]
+    blank = prs.slide_layouts[6]
+    col_w = Inches(2.96)
 
     # =========================================================================
-    # SLIDE 1 — COVER SLIDE (Same Clean Editorial Style + Student & Stack Info)
+    # SLIDE 1 — COVER SLIDE
     # =========================================================================
-    s1 = prs.slides.add_slide(blank_layout)
+    s1 = prs.slides.add_slide(blank)
     set_white_bg(s1)
-    add_text_box(s1, Inches(0.75), Inches(1.05), Inches(8.0), Inches(0.32),
+    add_text_box(s1, Inches(0.75), Inches(1.00), Inches(9.0), Inches(0.32),
                  "B.TECH CSE PROJECT  •  SECTION K2O2314",
                  font_name=FONT_SANS, font_size=12, color=RGB_OCHRE)
-    add_text_box(s1, Inches(0.75), Inches(1.42), Inches(8.5), Inches(1.0),
+    add_text_box(s1, Inches(0.75), Inches(1.38), Inches(9.5), Inches(1.0),
                  "EduTrack", font_name=FONT_SERIF, font_size=56, bold=True, color=RGB_INK, line_spacing=1.0)
     add_text_box(
-        s1, Inches(0.75), Inches(2.44), Inches(7.5), Inches(1.85),
+        s1, Inches(0.75), Inches(2.42), Inches(8.6), Inches(1.85),
         "Cloud-Automated Smart Learning\nManagement System on AWS EC2\nwith Terraform, Ansible & Nagios",
         font_name=FONT_SERIF, font_size=24, bold=True, color=RGB_INK, line_spacing=1.18
     )
     add_gold_bar(s1, Inches(0.75), Inches(4.48), width=Inches(0.68), height=Inches(0.04))
     add_text_box(
-        s1, Inches(0.75), Inches(4.78), Inches(7.8), Inches(1.85),
+        s1, Inches(0.75), Inches(4.78), Inches(8.8), Inches(1.85),
         "Presented by Om Prakash Kewatiya (Reg: 12316999)\n"
         "Faculty Guide: Dr. Harpreet Kaur\n"
         "AWS Region: ap-south-1 (Mumbai)  •  1 Control Node → 2 EC2 Managed Nodes",
@@ -380,401 +389,647 @@ def create_presentation(output_path):
     )
 
     # =========================================================================
-    # SLIDE 2 — THE PROBLEM & STRONG DEVOPS MOTIVATION
+    # SLIDE 2 — TWO-FOLD PROJECT PURPOSE
     # =========================================================================
-    s2 = prs.slides.add_slide(blank_layout)
+    s2 = prs.slides.add_slide(blank)
     add_slide_header(
         s2,
-        "THE PROBLEM & DEVOPS SOLUTION",
-        "Why replace manual server setup\nwith cloud and DevOps automation?",
-        page_num="02", title_size=33, gold_bar_top=Inches(2.15)
+        "PROJECT PURPOSE",
+        "EduTrack serves two clear purposes:\nacademic unification & cloud reliability",
+        page_num=2, title_size=32, gold_bar_top=Inches(2.12)
     )
-
     rows_s2 = [
-        ("01", "Configuration Drift & Manual Server Work",
-         "Hand-installed packages via ad-hoc SSH break consistency across servers. Ansible idempotency & continuous enforcement guarantee identical state.", Inches(2.58)),
-        ("02", "Unmonitored Peak-Period Outages",
-         "Sudden traffic spikes during quizzes or fee deadlines crash WSGI workers silently. A dedicated Nagios EC2 server monitors 9 live metrics 24/7.", Inches(4.02)),
-        ("03", "Slow Rebuild & Exposed Credentials",
-         "Manual recovery wastes hours and risks leaking keys. Terraform rebuilds 2 EC2 machines in <2 minutes while .env isolates secrets from GitHub.", Inches(5.46)),
+        ("01", "Functional Purpose — Unified Campus LMS",
+         "Combine Courses, Interactive Quizzes, Attendance, Timetables, Hostels, and Fees into one real-time Django web platform.", Inches(2.54)),
+        ("02", "Engineering Purpose — End-to-End DevOps Automation",
+         "Eliminate manual SSH setup, configuration drift, and unmonitored downtime using Terraform, Ansible, and Nagios Core.", Inches(3.98)),
+        ("03", "Verified Outcome — Proven Live on AWS EC2",
+         "All 4 practical proofs—repeatable Ansible deploys, port isolation, real-time LMS workflows, and chaos alert recovery—run live.", Inches(5.42)),
     ]
-    for idx, (num, heading, body, y) in enumerate(rows_s2):
+    for idx, (num, head, body, y) in enumerate(rows_s2):
         add_num_box(s2, Inches(0.75), y, num)
         add_text_box(s2, Inches(1.65), y - Inches(0.02), Inches(10.8), Inches(0.40),
-                     heading, font_name=FONT_SERIF, font_size=19, bold=True, color=RGB_TEAL)
+                     head, font_name=FONT_SERIF, font_size=19, bold=True, color=RGB_TEAL)
         add_text_box(s2, Inches(1.65), y + Inches(0.42), Inches(10.9), Inches(0.55),
                      body, font_name=FONT_SANS, font_size=15.5, color=RGB_BODY)
         if idx < 2:
             add_hline(s2, Inches(0.75), y + Inches(1.14), Inches(11.83))
 
     # =========================================================================
-    # SLIDE 3 — CONTROL NODE vs MANAGED NODES & EC2 MACHINES CREATED
+    # SLIDE 3 — PROBLEM SOLVED & PROJECT OBJECTIVES
     # =========================================================================
-    s3 = prs.slides.add_slide(blank_layout)
+    s3 = prs.slides.add_slide(blank)
     add_slide_header(
         s3,
-        "CONTROL NODE VS MANAGED NODES  •  WHERE TOOLS LIVE",
-        "One central Control Node orchestrates\ntwo agentless AWS EC2 Managed Nodes",
-        page_num="03", title_color=RGB_TEAL, title_size=28.5, gold_bar_top=Inches(2.00)
+        "PROBLEM & OBJECTIVES",
+        "One dependable path from local code\nto a monitored cloud learning service",
+        page_num=3, title_color=RGB_TEAL, title_size=29, gold_bar_top=Inches(1.98)
     )
-
     cols_s3 = [
-        ("icon_deploy.png", "Control Node\n(Local Mac)",
-         "Central master machine.\nTerraform, Ansible & AWS CLI\nare installed here along with\nedutrack-key.pem."),
-        ("icon_cloud.png", "Managed Node 1:\nApp Server EC2",
-         "edutrack-lms-app-server\n(13.203.86.239 | t3.micro)\nRuns Nginx (:80), Gunicorn,\nDjango LMS & NRPE (:5666)."),
-        ("icon_hand_heart.png", "Managed Node 2:\nMonitoring EC2",
-         "edutrack-lms-monitoring\n(13.233.158.69 | t3.micro)\nRuns Nagios Core 4.4 & Apache\ndashboard at /nagios/."),
-        ("icon_layers.png", "Why 2 Servers &\nAgentless SSH",
-         "Neither Terraform nor Ansible\nis installed on EC2. Separate\nmonitoring stays alive even if\nthe App Server crashes."),
+        ("icon_layers.png", "Unify Campus\nWorkflows",
+         "Replace disconnected\nacademic spreadsheets with\n8 integrated Django apps."),
+        ("icon_cloud.png", "Provision AWS\nReproducibly",
+         "Use Terraform HCL to\ncreate 2 EC2 VMs & firewalls\nin under 2 minutes."),
+        ("icon_deploy.png", "Deploy & Enforce\nIdempotently",
+         "Ansible configures Nginx,\nGunicorn & Django via SSH\nwith zero config drift."),
+        ("icon_hand_heart.png", "Detect Outages\nProactively",
+         "Dedicated Nagios server\nchecks 17 metrics 24/7\nfor instant alerting."),
     ]
-    col_w = Inches(2.96)
     for i, (icon_f, head, desc) in enumerate(cols_s3):
         x = Inches(0.75) + i * col_w
         s3.shapes.add_picture(os.path.join(ASSET_DIR, icon_f), x + Inches(0.20), Inches(2.35),
                               width=Inches(0.62), height=Inches(0.62))
-        add_text_box(s3, x + Inches(0.20), Inches(3.12), Inches(2.55), Inches(0.78),
-                     head, font_name=FONT_SERIF, font_size=17, bold=True, color=RGB_TEAL, line_spacing=1.15)
-        add_text_box(s3, x + Inches(0.20), Inches(3.96), Inches(2.55), Inches(2.35),
-                     desc, font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.26)
+        add_text_box(s3, x + Inches(0.20), Inches(3.15), Inches(2.55), Inches(0.78),
+                     head, font_name=FONT_SERIF, font_size=17.5, bold=True, color=RGB_TEAL, line_spacing=1.15)
+        add_text_box(s3, x + Inches(0.20), Inches(4.02), Inches(2.55), Inches(1.9),
+                     desc, font_name=FONT_SANS, font_size=15.5, color=RGB_BODY, line_spacing=1.28)
         if i > 0:
             add_vline(s3, x, Inches(2.15), Inches(4.55))
 
     # =========================================================================
-    # SLIDE 4 — SYSTEM ARCHITECTURE DIAGRAM (WITH EXACT NODE & EC2 DETAILS)
+    # SLIDE 4 — APPLICATION LAYER (8 DJANGO MODULES)
     # =========================================================================
-    s4 = prs.slides.add_slide(blank_layout)
+    s4 = prs.slides.add_slide(blank)
     add_slide_header(
         s4,
-        "SYSTEM ARCHITECTURE  •  AWS AP-SOUTH-1 (MUMBAI)",
-        "Where Control Node, EC2 machines,\nand security groups connect",
-        page_num="04", title_size=33, gold_bar_top=Inches(2.15)
+        "APPLICATION LAYER  •  PYTHON DJANGO 6.1",
+        "Eight modular LMS subsystems verified\nwith 13/13 automated unit tests",
+        page_num=4, title_size=32, gold_bar_top=Inches(2.12)
     )
+    grid_s4 = [
+        ("01", "Accounts", "Custom roles: Student,\nTeacher & Admin portals\n+ digital report cards."),
+        ("02", "Courses", "Course catalog, syllabus\nlessons & AJAX progress\ncompletion tracking."),
+        ("03", "Quizzes", "Timed MCQ exams,\nauto-grading logic &\nlive class leaderboards."),
+        ("04", "Assignments", "File upload submissions,\ndeadline tracking &\nfaculty grading."),
+        ("05", "Academics", "Departments, timetables\n& student attendance\npercentage standing."),
+        ("06", "Hostels", "Hostel buildings, rooms\n& real-time bed\nallocation workflow."),
+        ("07", "Fees", "Fee categories, invoices\n& instant Quick-Pay\nAJAX receipts."),
+        ("08", "Dashboard", "Dynamic Chart.js quiz\nmastery & attendance\nanalytics."),
+    ]
+    add_hline(s4, Inches(0.75), Inches(4.65), Inches(11.83), color=RGB_GRAY_LINE, thickness=Inches(0.015))
+    for i in range(1, 4):
+        add_vline(s4, Inches(0.75) + i * col_w, Inches(2.55), Inches(4.12), color=RGB_GRAY_LINE, thickness=Inches(0.014))
 
-    # Outer AWS VPC container
-    vpc_box = s4.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(6.65), Inches(2.54), Inches(5.82), Inches(4.06))
+    for idx, (num, head, desc) in enumerate(grid_s4):
+        row = idx // 4
+        col = idx % 4
+        x = Inches(0.75) + col * col_w
+        y = Inches(2.60) if row == 0 else Inches(4.88)
+        add_num_box(s4, x + Inches(0.16), y, num, width=Inches(0.54), height=Inches(0.40), font_size=14.5)
+        add_text_box(s4, x + Inches(0.84), y - Inches(0.02), Inches(1.98), Inches(0.40),
+                     head, font_name=FONT_SERIF, font_size=17, bold=True, color=RGB_TEAL)
+        add_text_box(s4, x + Inches(0.84), y + Inches(0.42), Inches(2.00), Inches(1.30),
+                     desc, font_name=FONT_SANS, font_size=14.5, color=RGB_BODY, line_spacing=1.22)
+
+    # =========================================================================
+    # SLIDE 5 — CONTROL NODE vs MANAGED NODES (WHY CENTRAL NODE IS LOCAL)
+    # =========================================================================
+    s5 = prs.slides.add_slide(blank)
+    add_slide_header(
+        s5,
+        "CONTROL NODE VS MANAGED NODES",
+        "Why the central Control Node runs locally\nwhile Managed Nodes run in AWS",
+        page_num=5, title_size=32, gold_bar_top=Inches(2.12)
+    )
+    cols_s5 = [
+        ("01", "1 Control Node",
+         "Local Mac acts as central\ncontroller. Terraform 1.x,\nAnsible 15.0 & AWS CLI\nrun only here."),
+        ("02", "2 Managed Nodes",
+         "App EC2 (13.126.100.213)\n& Monitor EC2 (65.2.127.102).\nNO Terraform or Ansible\ninstalled on EC2."),
+        ("03", "Why Local Control?",
+         "1) Bootstraps AWS before\nVMs exist.\n2) Keeps .pem & IAM keys\noff cloud servers."),
+        ("04", "Quota & CI/CD Ready",
+         "Avoids burning AWS vCPU\nlimit on an idle 3rd VM;\nsame code runs in GitHub\nActions later."),
+    ]
+    for i, (num, head, desc) in enumerate(cols_s5):
+        x = Inches(0.75) + i * col_w
+        add_num_box(s5, x + Inches(0.20), Inches(2.56), num, width=Inches(0.56), height=Inches(0.42), font_size=15)
+        add_hline(s5, x + Inches(0.20), Inches(3.16), Inches(2.50), color=RGB_GOLD, thickness=Inches(0.015))
+        add_text_box(s5, x + Inches(0.20), Inches(3.36), Inches(2.55), Inches(0.45),
+                     head, font_name=FONT_SERIF, font_size=17.5, bold=True, color=RGB_TEAL)
+        add_text_box(s5, x + Inches(0.20), Inches(3.88), Inches(2.55), Inches(2.40),
+                     desc, font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.26)
+        if i > 0:
+            add_vline(s5, x, Inches(2.56), Inches(3.75))
+
+    add_text_box(s5, Inches(0.75), Inches(6.52), Inches(11.8), Inches(0.35),
+                 "Communication: Control Node authenticates to both EC2 Managed Nodes via agentless SSH (Port 22) using ~/.ssh/edutrack-key.pem.",
+                 font_name=FONT_SANS, font_size=13, italic=True, color=RGB_BODY)
+
+    # =========================================================================
+    # SLIDE 6 — TWO AWS EC2 MACHINES & WHY SEPARATE SERVERS
+    # =========================================================================
+    s6 = prs.slides.add_slide(blank)
+    add_slide_header(
+        s6,
+        "AWS CLOUD COMPUTE  •  REGION AP-SOUTH-1 (MUMBAI)",
+        "Two dedicated EC2 machines created\nand what each machine handles",
+        page_num=6, title_size=32, gold_bar_top=Inches(2.12)
+    )
+    rows_s6 = [
+        ("01", "EC2 #1: edutrack-lms-app-server  (13.126.100.213  •  t3.micro  •  Ubuntu 22.04)",
+         "Runs Nginx (:80), Gunicorn (127.0.0.1:8000, 3 WSGI workers), EduTrack Django LMS + SQLite, and NRPE agent (:5666).", Inches(2.54)),
+        ("02", "EC2 #2: edutrack-lms-monitoring-server  (65.2.127.102  •  t3.micro  •  Ubuntu 22.04)",
+         "Runs Nagios Core 4.4.14, Nagios Plugins 2.4.6, check_nrpe, Apache2 dashboard (/nagios/), and 1 GB swap memory.", Inches(3.98)),
+        ("03", "Why 2 Separate EC2 Servers Instead of 1?",
+         "Fault Isolation ('Who monitors the monitor?'): if the App EC2 crashes under load, Nagios stays alive externally to alert you without taxing app CPU.", Inches(5.42)),
+    ]
+    for idx, (num, head, body, y) in enumerate(rows_s6):
+        add_num_box(s6, Inches(0.75), y, num)
+        add_text_box(s6, Inches(1.65), y - Inches(0.02), Inches(10.8), Inches(0.40),
+                     head, font_name=FONT_SERIF, font_size=18.5, bold=True, color=RGB_TEAL)
+        add_text_box(s6, Inches(1.65), y + Inches(0.42), Inches(10.9), Inches(0.55),
+                     body, font_name=FONT_SANS, font_size=15.5, color=RGB_BODY)
+        if idx < 2:
+            add_hline(s6, Inches(0.75), y + Inches(1.14), Inches(11.83))
+
+    # =========================================================================
+    # SLIDE 7 — SYSTEM ARCHITECTURE DIAGRAM
+    # =========================================================================
+    s7 = prs.slides.add_slide(blank)
+    add_slide_header(
+        s7,
+        "SYSTEM ARCHITECTURE  •  CONTROL, APPLICATION & MONITORING PLANES",
+        "EduTrack cloud architecture across\nControl Node, VPC, and EC2 planes",
+        page_num=7, title_size=32, gold_bar_top=Inches(2.12)
+    )
+    vpc_box = s7.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(6.65), Inches(2.52), Inches(5.82), Inches(4.08))
     vpc_box.adjustments[0] = 0.04
     vpc_box.fill.solid()
     vpc_box.fill.fore_color.rgb = RGB_WHITE
     vpc_box.line.color.rgb = RGB_INK
     vpc_box.line.width = Pt(1.5)
-    add_text_box(s4, Inches(6.88), Inches(2.62), Inches(3.8), Inches(0.30),
-                 "AWS VPC (ap-south-1)", font_name=FONT_SANS, font_size=13.5, bold=True, color=RGB_INK)
+    add_text_box(s7, Inches(6.88), Inches(2.60), Inches(4.0), Inches(0.30),
+                 "AWS VPC (vpc-0de85227  •  ap-south-1)", font_name=FONT_SANS, font_size=13, bold=True, color=RGB_INK)
 
-    # Security Groups dashed inner container
-    sg_box = s4.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(6.88), Inches(2.98), Inches(5.36), Inches(3.42))
+    sg_box = s7.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(6.88), Inches(2.96), Inches(5.36), Inches(3.44))
     sg_box.adjustments[0] = 0.04
     sg_box.fill.solid()
     sg_box.fill.fore_color.rgb = RGB_WHITE
     sg_box.line.color.rgb = RGB_GRAY_TEXT
     sg_box.line.width = Pt(1.25)
     sg_box.line.dash_style = MSO_LINE.DASH
-    add_text_box(s4, Inches(7.06), Inches(3.06), Inches(4.5), Inches(0.28),
-                 "Security Groups (app-sg & monitoring-sg)", font_name=FONT_SANS, font_size=13, bold=True, color=RGB_INK)
+    add_text_box(s7, Inches(7.06), Inches(3.04), Inches(4.8), Inches(0.28),
+                 "Security Groups (edutrack-app-sg & monitoring-sg)", font_name=FONT_SANS, font_size=12.5, bold=True, color=RGB_INK)
 
-    # Application EC2 inner gold box
-    app_box = s4.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(7.06), Inches(3.42), Inches(4.92), Inches(1.24))
+    app_box = s7.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(7.06), Inches(3.40), Inches(4.92), Inches(1.24))
     app_box.adjustments[0] = 0.08
     app_box.fill.solid()
     app_box.fill.fore_color.rgb = RGB_WHITE
     app_box.line.color.rgb = RGB_GOLD
     app_box.line.width = Pt(1.6)
-    add_text_box(s4, Inches(7.06), Inches(3.48), Inches(4.92), Inches(0.28),
-                 "App EC2  •  13.203.86.239 (t3.micro)",
+    add_text_box(s7, Inches(7.06), Inches(3.46), Inches(4.92), Inches(0.28),
+                 "App EC2  •  13.126.100.213 (t3.micro)",
                  font_name=FONT_SANS, font_size=13.5, bold=True, color=RGB_INK, align=PP_ALIGN.CENTER)
-    add_text_box(s4, Inches(7.06), Inches(3.76), Inches(4.92), Inches(0.24),
-                 "Request Path (Ports 80 / 8000)",
+    add_text_box(s7, Inches(7.06), Inches(3.74), Inches(4.92), Inches(0.24),
+                 "Request Path (Port 80 -> 127.0.0.1:8000)",
                  font_name=FONT_SANS, font_size=11.5, italic=True, color=RGB_GRAY_TEXT, align=PP_ALIGN.CENTER)
 
-    add_arch_node(s4, Inches(7.24), Inches(4.08), Inches(1.26), Inches(0.44), "Nginx :80", font_size=13)
-    add_straight_arrow(s4, Inches(8.52), Inches(4.30), Inches(8.88), Inches(4.30))
-    add_arch_node(s4, Inches(8.90), Inches(4.08), Inches(1.36), Inches(0.44), "Gunicorn", font_size=13)
-    add_straight_arrow(s4, Inches(10.28), Inches(4.30), Inches(10.62), Inches(4.30))
-    add_arch_node(s4, Inches(10.64), Inches(4.08), Inches(1.18), Inches(0.44), "Django", font_size=13)
+    add_arch_node(s7, Inches(7.24), Inches(4.06), Inches(1.26), Inches(0.44), "Nginx :80", font_size=13)
+    add_straight_arrow(s7, Inches(8.52), Inches(4.28), Inches(8.88), Inches(4.28))
+    add_arch_node(s7, Inches(8.90), Inches(4.06), Inches(1.36), Inches(0.44), "Gunicorn", font_size=13)
+    add_straight_arrow(s7, Inches(10.28), Inches(4.28), Inches(10.62), Inches(4.28))
+    add_arch_node(s7, Inches(10.64), Inches(4.06), Inches(1.18), Inches(0.44), "Django", font_size=13)
 
-    # Monitoring Path label
-    add_text_box(s4, Inches(7.06), Inches(4.74), Inches(4.92), Inches(0.24),
-                 "Monitoring Path (NRPE Port 5666 & HTTP)",
+    add_text_box(s7, Inches(7.06), Inches(4.74), Inches(4.92), Inches(0.24),
+                 "Monitoring Path (ICMP, HTTP, SSH & NRPE :5666)",
                  font_name=FONT_SANS, font_size=11.5, italic=True, color=RGB_GRAY_TEXT, align=PP_ALIGN.CENTER)
 
-    # Monitoring EC2 inner box
-    mon_box = s4.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(7.06), Inches(5.04), Inches(4.62), Inches(1.18))
+    mon_box = s7.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(7.06), Inches(5.04), Inches(4.62), Inches(1.18))
     mon_box.adjustments[0] = 0.08
     mon_box.fill.solid()
     mon_box.fill.fore_color.rgb = RGB_WHITE
     mon_box.line.color.rgb = RGB_GRAY_TEXT
     mon_box.line.width = Pt(1.25)
-    add_text_box(s4, Inches(7.06), Inches(5.10), Inches(4.62), Inches(0.28),
-                 "Monitoring EC2  •  13.233.158.69 (t3.micro)",
+    add_text_box(s7, Inches(7.06), Inches(5.10), Inches(4.62), Inches(0.28),
+                 "Monitoring EC2  •  65.2.127.102 (t3.micro)",
                  font_name=FONT_SANS, font_size=13.5, bold=True, color=RGB_INK, align=PP_ALIGN.CENTER)
 
-    add_arch_node(s4, Inches(7.30), Inches(5.52), Inches(1.88), Inches(0.46), "Nagios Core", font_size=13)
-    add_straight_arrow(s4, Inches(9.20), Inches(5.75), Inches(9.62), Inches(5.75))
-    add_arch_node(s4, Inches(9.64), Inches(5.52), Inches(1.48), Inches(0.46), "check_nrpe", font_size=13)
+    add_arch_node(s7, Inches(7.30), Inches(5.52), Inches(1.88), Inches(0.46), "Nagios Core", font_size=13)
+    add_straight_arrow(s7, Inches(9.20), Inches(5.75), Inches(9.62), Inches(5.75))
+    add_arch_node(s7, Inches(9.64), Inches(5.52), Inches(1.48), Inches(0.46), "check_nrpe", font_size=13)
 
-    # Right-angle monitoring arrow from Monitoring EC2 up into App EC2
     t = Inches(0.016)
-    h_seg = s4.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(11.12), Inches(5.75) - t / 2, Inches(0.70), t)
+    h_seg = s7.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(11.12), Inches(5.75) - t / 2, Inches(0.70), t)
     h_seg.fill.solid()
     h_seg.fill.fore_color.rgb = RGB_INK
     h_seg.line.fill.background()
-    add_straight_arrow(s4, Inches(11.82), Inches(5.75), Inches(11.82), Inches(4.66), color=RGB_INK)
+    add_straight_arrow(s7, Inches(11.82), Inches(5.75), Inches(11.82), Inches(4.64), color=RGB_INK)
 
-    # Left side Top row: Control Node (Mac) -> GitHub -> Terraform -> AWS VPC
-    add_arch_node(s4, Inches(0.75), Inches(2.58), Inches(1.68), Inches(0.62), "Control Node\n(Mac)", font_size=13)
-    add_straight_arrow(s4, Inches(2.45), Inches(2.89), Inches(2.82), Inches(2.89))
-    add_arch_node(s4, Inches(2.84), Inches(2.58), Inches(1.56), Inches(0.62), "GitHub\nRepo", font_size=13)
-    add_straight_arrow(s4, Inches(4.42), Inches(2.89), Inches(4.80), Inches(2.89))
-    add_arch_node(s4, Inches(4.82), Inches(2.58), Inches(1.56), Inches(0.62), "Terraform\n& AWS CLI", font_size=13)
-    add_straight_arrow(s4, Inches(6.40), Inches(2.89), Inches(6.65), Inches(2.89))
+    add_arch_node(s7, Inches(0.75), Inches(2.58), Inches(1.68), Inches(0.62), "Control Node\n(Mac)", font_size=13)
+    add_straight_arrow(s7, Inches(2.45), Inches(2.89), Inches(2.82), Inches(2.89))
+    add_arch_node(s7, Inches(2.84), Inches(2.58), Inches(1.56), Inches(0.62), "GitHub\nRepo", font_size=13)
+    add_straight_arrow(s7, Inches(4.42), Inches(2.89), Inches(4.80), Inches(2.89))
+    add_arch_node(s7, Inches(4.82), Inches(2.58), Inches(1.56), Inches(0.62), "Terraform\n& AWS CLI", font_size=13)
+    add_straight_arrow(s7, Inches(6.40), Inches(2.89), Inches(6.65), Inches(2.89))
 
-    # Left side Middle row: Ansible -> SSH -> Application EC2
-    add_arch_node(s4, Inches(0.75), Inches(3.84), Inches(1.68), Inches(0.62), "Ansible\n(Control Node)", font_size=13)
-    add_straight_arrow(s4, Inches(2.45), Inches(4.15), Inches(2.82), Inches(4.15))
-    add_arch_node(s4, Inches(2.84), Inches(3.84), Inches(1.70), Inches(0.62), "Agentless SSH\n(Port 22 .pem)", font_size=13)
-    add_straight_arrow(s4, Inches(4.56), Inches(4.15), Inches(7.06), Inches(4.15))
+    add_arch_node(s7, Inches(0.75), Inches(3.84), Inches(1.68), Inches(0.62), "Ansible\n(Control Node)", font_size=13)
+    add_straight_arrow(s7, Inches(2.45), Inches(4.15), Inches(2.82), Inches(4.15))
+    add_arch_node(s7, Inches(2.84), Inches(3.84), Inches(1.70), Inches(0.62), "Agentless SSH\n(Port 22 .pem)", font_size=13)
+    add_straight_arrow(s7, Inches(4.56), Inches(4.15), Inches(7.06), Inches(4.15))
 
     # =========================================================================
-    # SLIDE 5 — TOOL OWNERSHIP (WHAT EACH TOOL DOES)
+    # SLIDE 8 — DEVOPS DATA FLOW DIAGRAM (DFD)
     # =========================================================================
-    s5 = prs.slides.add_slide(blank_layout)
+    s8 = prs.slides.add_slide(blank)
     add_slide_header(
-        s5,
-        "WHAT EACH TOOL DOES",
-        "Each tool owns one dedicated\nlayer of the AWS DevOps stack",
-        page_num="05", title_size=33, gold_bar_top=Inches(2.15)
+        s8,
+        "DEVOPS DATA FLOW DIAGRAM (DFD)",
+        "How code, secrets, HTTP requests,\nand health telemetry flow in EduTrack",
+        page_num=8, title_size=31.5, gold_bar_top=Inches(2.12)
     )
 
-    cols_s5 = [
-        ("icon_git.png", "Git & GitHub",
-         "Maintains EduTrack LMS\n& devops/ code cleanly\nin student-omprakash/\nedutrack-lms without\nexposing .env secrets."),
-        ("icon_bridge.png", "Terraform + CLI",
-         "Runs on Control Node;\nprovisions key pair\nedutrack-key, Security\nGroups & both EC2 VMs\nin ap-south-1."),
-        ("icon_gear_wrench.png", "Ansible",
-         "Runs on Control Node;\ninstalls Python, pulls repo,\nruns migrate/collectstatic\n& enforces Gunicorn/Nginx\nstate over SSH."),
-        ("icon_cloud.png", "Nginx & Gunicorn",
-         "Run on App EC2; Nginx\nserves 131 static files fast\nand proxies traffic to 3\nGunicorn WSGI workers."),
+    dfd_lanes = [
+        ("CODE FLOW", Inches(2.46), RGB_TEAL,
+         [("Local LMS\nCode", Inches(2.45)), ("Git Push\n(No Secrets)", Inches(4.65)),
+          ("GitHub\nmain Branch", Inches(6.85)), ("Ansible\ngit pull", Inches(9.05)), ("App EC2\n/edutrack-lms", Inches(11.15))]),
+        ("INFRA & SECRETS", Inches(3.52), RGB_GOLD,
+         [("Terraform\ntfvars (Local)", Inches(2.45)), ("AWS EC2\nAPI Calls", Inches(4.65)),
+          ("2 EC2 VMs\n+ App/Mon SG", Inches(6.85)), ("Ansible\nenv.j2", Inches(9.05)), ("Server .env\nDEBUG=False", Inches(11.15))]),
+        ("USER TRAFFIC", Inches(4.58), RGB_INK,
+         [("Student\nBrowser", Inches(2.45)), ("HTTP :80\nedutrack-app-sg", Inches(4.65)),
+          ("Nginx Reverse\nProxy + Static", Inches(6.85)), ("Gunicorn\n127.0.0.1:8000", Inches(9.05)), ("Django LMS\n& db.sqlite3", Inches(11.15))]),
+        ("TELEMETRY FLOW", Inches(5.64), RGB_OCHRE,
+         [("Nagios Core\n65.2.127.102", Inches(2.45)), ("ICMP / HTTP\n& NRPE :5666", Inches(4.65)),
+          ("App EC2\nNRPE Agent", Inches(6.85)), ("thresholds\nservices.cfg", Inches(9.05)), ("17 OK / Alert\nDashboard", Inches(11.15))]),
     ]
-    for i, (icon_f, head, desc) in enumerate(cols_s5):
+
+    for lane_lbl, y, border_col, nodes in dfd_lanes:
+        # Lane tag on far left
+        add_text_box(s8, Inches(0.75), y + Inches(0.24), Inches(1.55), Inches(0.45),
+                     lane_lbl, font_name=FONT_SANS, font_size=11.5, bold=True, color=border_col)
+        for idx, (n_lbl, nx) in enumerate(nodes):
+            add_arch_node(s8, nx, y, Inches(1.50), Inches(0.74), n_lbl,
+                          font_size=11.5, border_color=border_col, bold=(idx == 0))
+            if idx < len(nodes) - 1:
+                next_x = nodes[idx + 1][1]
+                add_straight_arrow(s8, nx + Inches(1.52), y + Inches(0.37), next_x - Inches(0.02), y + Inches(0.37), color=border_col)
+
+    add_text_box(s8, Inches(0.75), Inches(6.62), Inches(11.8), Inches(0.30),
+                 "Strict Separation: Secrets never enter Code Flow; Student Traffic only enters via Port 80; Telemetry stays isolated on 65.2.127.102.",
+                 font_name=FONT_SANS, font_size=12.5, italic=True, color=RGB_BODY)
+
+    # =========================================================================
+    # SLIDE 9 — TOOL OWNERSHIP (WHAT EACH TOOL DOES)
+    # =========================================================================
+    s9 = prs.slides.add_slide(blank)
+    add_slide_header(
+        s9,
+        "TOOL OWNERSHIP",
+        "Each tool owns one dedicated layer\nof the automated delivery system",
+        page_num=9, title_size=32, gold_bar_top=Inches(2.12)
+    )
+    cols_s9 = [
+        ("icon_git.png", "Git & GitHub",
+         "Stores EduTrack LMS &\ndevops/ configs cleanly in\nstudent-omprakash/\nedutrack-lms with secrets\nexcluded."),
+        ("icon_bridge.png", "Terraform + CLI",
+         "Runs on Control Node;\nprovisions edutrack-key,\nSecurity Groups & both\nUbuntu t3.micro VMs."),
+        ("icon_gear_wrench.png", "Ansible",
+         "Runs on Control Node;\ninstalls Python, pulls repo,\nmigrates DB & configures\nGunicorn & Nginx."),
+        ("icon_cloud.png", "AWS Runtime",
+         "Nginx serves 131 static\nfiles fast on :80 and proxies\ndynamic requests to 3\nGunicorn workers."),
+    ]
+    for i, (icon_f, head, desc) in enumerate(cols_s9):
         x = Inches(0.75) + i * col_w
         if i < 3:
-            frame = s5.shapes.add_shape(MSO_SHAPE.RECTANGLE, x + Inches(0.20), Inches(2.52), Inches(0.72), Inches(0.72))
+            frame = s9.shapes.add_shape(MSO_SHAPE.RECTANGLE, x + Inches(0.20), Inches(2.50), Inches(0.72), Inches(0.72))
             frame.fill.solid()
             frame.fill.fore_color.rgb = RGB_WHITE
             frame.line.color.rgb = RGB_GOLD
             frame.line.width = Pt(1.25)
-            s5.shapes.add_picture(os.path.join(ASSET_DIR, icon_f), x + Inches(0.26), Inches(2.58),
+            s9.shapes.add_picture(os.path.join(ASSET_DIR, icon_f), x + Inches(0.26), Inches(2.56),
                                   width=Inches(0.60), height=Inches(0.60))
         else:
-            s5.shapes.add_picture(os.path.join(ASSET_DIR, icon_f), x + Inches(0.20), Inches(2.56),
+            s9.shapes.add_picture(os.path.join(ASSET_DIR, icon_f), x + Inches(0.20), Inches(2.54),
                                   width=Inches(0.66), height=Inches(0.66))
 
-        add_text_box(s5, x + Inches(0.20), Inches(3.48), Inches(2.50), Inches(0.45),
+        add_text_box(s9, x + Inches(0.20), Inches(3.46), Inches(2.50), Inches(0.45),
                      head, font_name=FONT_SERIF, font_size=18, bold=True, color=RGB_TEAL)
-        add_text_box(s5, x + Inches(0.20), Inches(4.02), Inches(2.55), Inches(2.35),
+        add_text_box(s9, x + Inches(0.20), Inches(4.00), Inches(2.55), Inches(2.35),
                      desc, font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.26)
         if i > 0:
-            add_vline(s5, x, Inches(2.50), Inches(4.25))
+            add_vline(s9, x, Inches(2.48), Inches(4.25))
 
     # =========================================================================
-    # SLIDE 6 — EXACT TERRAFORM FILES USED TO CREATE EC2 INSTANCES
+    # SLIDE 10 — EXACT TERRAFORM FILES (DEVOPS/TERRAFORM/)
     # =========================================================================
-    s6 = prs.slides.add_slide(blank_layout)
+    s10 = prs.slides.add_slide(blank)
     add_slide_header(
-        s6,
+        s10,
         "INFRASTRUCTURE AS CODE  •  DEVOPS/TERRAFORM/",
-        "Exact Terraform files used to\ncreate AWS EC2 instances & rules",
-        page_num="06", title_size=31.5, gold_bar_top=Inches(2.15)
+        "Exact Terraform files used to create\nboth EC2 instances and security rules",
+        page_num=10, title_size=31.5, gold_bar_top=Inches(2.12)
     )
-
-    cols_s6 = [
+    cols_s10 = [
         ("01", "main.tf",
-         "Declares AWS provider\n(ap-south-1), dynamic\nUbuntu 22.04 AMI lookup,\nand app_server +\nmonitoring_server EC2."),
+         "Defines AWS provider\n(ap-south-1), dynamic\nUbuntu 22.04 AMI lookup\n(data \"aws_ami\"), and\napp_server + monitor VMs."),
         ("02", "security_groups.tf",
-         "Creates edutrack-app-sg\n(ports 22, 80, 443, 5666)\nand monitoring-sg\n(ports 22, 80)."),
+         "Creates edutrack-app-sg\n(22, 80, 443, 5666, ICMP)\nand monitoring-sg\n(ports 22, 80)."),
         ("03", "variables & outputs",
-         "variables.tf sets t3.micro\n& edutrack-key; outputs.tf\nprints both public IPs\n& SSH commands."),
-        ("04", "Lifecycle & CLI",
-         "init -> plan -> apply\nprovisions VMs in <2 min;\nterraform destroy tears\ndown billing cleanly."),
+         "variables.tf parameterizes\nt3.micro & edutrack-key;\noutputs.tf prints public IPs\nand SSH commands."),
+        ("04", "Terraform Lifecycle",
+         "init -> plan -> apply\ncreates cloud stack in <2m;\nterraform destroy tears\ndown billing cleanly."),
     ]
-    for i, (num, head, desc) in enumerate(cols_s6):
+    for i, (num, head, desc) in enumerate(cols_s10):
         x = Inches(0.75) + i * col_w
-        add_num_box(s6, x + Inches(0.20), Inches(2.58), num, width=Inches(0.56), height=Inches(0.42), font_size=15)
-        add_hline(s6, x + Inches(0.20), Inches(3.18), Inches(2.50), color=RGB_GOLD, thickness=Inches(0.015))
-        add_text_box(s6, x + Inches(0.20), Inches(3.38), Inches(2.55), Inches(0.45),
+        add_num_box(s10, x + Inches(0.20), Inches(2.56), num, width=Inches(0.56), height=Inches(0.42), font_size=15)
+        add_hline(s10, x + Inches(0.20), Inches(3.16), Inches(2.50), color=RGB_GOLD, thickness=Inches(0.015))
+        add_text_box(s10, x + Inches(0.20), Inches(3.36), Inches(2.55), Inches(0.45),
                      head, font_name=FONT_SERIF, font_size=17.5, bold=True, color=RGB_TEAL)
-        add_text_box(s6, x + Inches(0.20), Inches(3.90), Inches(2.55), Inches(2.30),
+        add_text_box(s10, x + Inches(0.20), Inches(3.88), Inches(2.55), Inches(2.35),
                      desc, font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.26)
         if i > 0:
-            add_vline(s6, x, Inches(2.58), Inches(3.65))
+            add_vline(s10, x, Inches(2.56), Inches(3.75))
 
-    add_text_box(s6, Inches(0.75), Inches(6.52), Inches(11.5), Inches(0.35),
-                 "AWS credentials reside in gitignored terraform.tfvars; instances provisioned in default VPC vpc-0de85227f93784240.",
+    add_text_box(s10, Inches(0.75), Inches(6.52), Inches(11.5), Inches(0.35),
+                 "AWS keys reside strictly in gitignored terraform.tfvars; resources deploy inside VPC vpc-0de85227f93784240.",
                  font_name=FONT_SANS, font_size=13, italic=True, color=RGB_BODY)
 
     # =========================================================================
-    # SLIDE 7 — ANSIBLE FILES, IDEMPOTENCY & CONTINUOUS ENFORCEMENT
+    # SLIDE 11 — ANSIBLE INVENTORY VS PLAYBOOKS (WHY BOTH ARE NEEDED)
     # =========================================================================
-    s7 = prs.slides.add_slide(blank_layout)
+    s11 = prs.slides.add_slide(blank)
     add_slide_header(
-        s7,
-        "ANSIBLE AUTOMATION & CONTINUOUS ENFORCEMENT",
-        "Exact playbooks and roles that\ndeploy and enforce production state",
-        page_num="07", title_size=33, gold_bar_top=Inches(2.15)
+        s11,
+        "ANSIBLE DESIGN  •  INVENTORY.INI VS PLAYBOOKS",
+        "Why EduTrack uses both an Inventory\nfile and modular Ansible Playbooks",
+        page_num=11, title_size=32, gold_bar_top=Inches(2.12)
     )
-
-    grid_s7 = [
-        ("01", "inventory.ini", "Maps Managed Node IPs\n(13.203.86.239 & .69)\nwith edutrack-key.pem."),
-        ("02", "deploy.yml", "Main playbook running\ndjango, gunicorn & nginx\nroles cleanly over SSH."),
-        ("03", "Role: django", "Clones GitHub, sets\nvenv, runs migrate &\ncollectstatic (131 files)."),
-        ("04", "Role: gunicorn", "Configures systemd unit\n(3 workers on :8000)\nwith 3s auto-restart."),
-        ("05", "Role: nginx", "Serves /static/ directly\n& reverse-proxies\nDjango traffic safely."),
-        ("06", "Idempotency", "Running 1x or 100x\nkeeps exact state &\npreserves DB data."),
-        ("07", "Continuous\nEnforcement", "Cron / ansible-pull /\nNagios handlers stop\nconfiguration drift."),
-        ("08", "Monitoring\nPlaybooks", "setup_nrpe.yml &\nsetup_nagios.yml deploy\nfull 24/7 observability."),
+    rows_s11 = [
+        ("01", "inventory.ini  ('WHO & WHERE' — Target Server Address Book)",
+         "Maps [app_servers] (13.126.100.213) & [monitoring_servers] (65.2.127.102) with ansible_user=ubuntu & edutrack-key.pem. Excluded via .gitignore.", Inches(2.54)),
+        ("02", "deploy.yml, setup_nrpe.yml & setup_nagios.yml  ('WHAT TO DO' — Automation Blueprint)",
+         "deploy.yml targets hosts: app_servers (django, gunicorn, nginx roles); setup_nagios.yml targets hosts: monitoring_servers independently.", Inches(3.98)),
+        ("03", "Why Separate Them? Reusability + Dynamic AWS IP Updates",
+         "When AWS EC2 restarts with new IPs, we only update inventory.ini—zero edits to playbooks. Command: ansible-playbook -i inventory.ini playbooks/deploy.yml.", Inches(5.42)),
     ]
-    add_hline(s7, Inches(0.75), Inches(4.68), Inches(11.83), color=RGB_GRAY_LINE, thickness=Inches(0.015))
-    for i in range(1, 4):
-        add_vline(s7, Inches(0.75) + i * col_w, Inches(2.58), Inches(4.12), color=RGB_GRAY_LINE, thickness=Inches(0.014))
+    for idx, (num, head, body, y) in enumerate(rows_s11):
+        add_num_box(s11, Inches(0.75), y, num)
+        add_text_box(s11, Inches(1.65), y - Inches(0.02), Inches(10.8), Inches(0.40),
+                     head, font_name=FONT_SERIF, font_size=18.5, bold=True, color=RGB_TEAL)
+        add_text_box(s11, Inches(1.65), y + Inches(0.42), Inches(10.9), Inches(0.55),
+                     body, font_name=FONT_SANS, font_size=15.5, color=RGB_BODY)
+        if idx < 2:
+            add_hline(s11, Inches(0.75), y + Inches(1.14), Inches(11.83))
 
-    for idx, (num, head, desc) in enumerate(grid_s7):
+    # =========================================================================
+    # SLIDE 12 — ANSIBLE ROLES, IDEMPOTENCY & CONTINUOUS ENFORCEMENT
+    # =========================================================================
+    s12 = prs.slides.add_slide(blank)
+    add_slide_header(
+        s12,
+        "CONFIGURATION MANAGEMENT  •  DEVOPS/ANSIBLE/",
+        "Ansible turns a fresh EC2 instance\ninto an enforced production server",
+        page_num=12, title_size=32, gold_bar_top=Inches(2.12)
+    )
+    grid_s12 = [
+        ("01", "SSH & Packages", "Connects as ubuntu;\ninstalls python3, pip,\nvenv, git & nginx."),
+        ("02", "Git & Venv", "Clones GitHub main;\ninstalls requirements.txt\nin isolated venv."),
+        ("03", "Env & Migrate", "Generates .env safely,\nupdates ALLOWED_HOSTS\n& runs migrate."),
+        ("04", "Static Files", "Runs collectstatic (131\nfiles) & sets 0755 perms\nfor Nginx."),
+        ("05", "Gunicorn Unit", "Systemd service runs 3\nworkers on 127.0.0.1:8000\nwith 3s auto-restart."),
+        ("06", "Nginx Proxy", "Serves /static/ & /media/,\nreverse-proxies traffic\nto Gunicorn."),
+        ("07", "Idempotency", "Running 1x or 100x keeps\nexact state & never\nwipes DB or sessions."),
+        ("08", "Continuous\nEnforcement", "Scheduled cron / ansible-\npull / Nagios handlers\nstop config drift."),
+    ]
+    add_hline(s12, Inches(0.75), Inches(4.65), Inches(11.83), color=RGB_GRAY_LINE, thickness=Inches(0.015))
+    for i in range(1, 4):
+        add_vline(s12, Inches(0.75) + i * col_w, Inches(2.55), Inches(4.12), color=RGB_GRAY_LINE, thickness=Inches(0.014))
+
+    for idx, (num, head, desc) in enumerate(grid_s12):
         row = idx // 4
         col = idx % 4
         x = Inches(0.75) + col * col_w
-        y = Inches(2.62) if row == 0 else Inches(4.90)
-
-        add_num_box(s7, x + Inches(0.16), y, num, width=Inches(0.54), height=Inches(0.40), font_size=14.5)
-        add_text_box(s7, x + Inches(0.84), y - Inches(0.02), Inches(1.98), Inches(0.62),
+        y = Inches(2.60) if row == 0 else Inches(4.88)
+        add_num_box(s12, x + Inches(0.16), y, num, width=Inches(0.54), height=Inches(0.40), font_size=14.5)
+        add_text_box(s12, x + Inches(0.84), y - Inches(0.02), Inches(1.98), Inches(0.62),
                      head, font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_TEAL, line_spacing=1.08)
         desc_y = y + (Inches(0.58) if "\n" in head else Inches(0.40))
-        add_text_box(s7, x + Inches(0.84), desc_y, Inches(2.00), Inches(1.30),
+        add_text_box(s12, x + Inches(0.84), desc_y, Inches(2.00), Inches(1.30),
                      desc, font_name=FONT_SANS, font_size=14.5, color=RGB_BODY, line_spacing=1.22)
 
     # =========================================================================
-    # SLIDE 8 — COMPLETE DEPLOYMENT WORKFLOW (DEVOPS PIPELINE STEPS)
+    # SLIDE 13 — NAGIOS OBSERVABILITY & COMMANDS.CFG
     # =========================================================================
-    s8 = prs.slides.add_slide(blank_layout)
+    s13 = prs.slides.add_slide(blank)
     add_slide_header(
-        s8,
-        "COMPLETE DEVOPS WORKFLOW",
-        "Eight automated steps from local\ncode to live monitored AWS service",
-        page_num="08", title_size=33, gold_bar_top=Inches(2.15)
-    )
-
-    grid_s8 = [
-        ("01", "Test Locally", "8 Django apps verified;\n13/13 unit tests pass."),
-        ("02", "Push GitHub", "Push clean repo; .env &\n*.pem stay gitignored."),
-        ("03", "Provision EC2", "Terraform / AWS CLI launches\n2 Ubuntu t3.micro VMs."),
-        ("04", "SSH Auth", "Control Node connects using\nedutrack-key.pem (:22)."),
-        ("05", "Build App", "Ansible sets venv, .env,\nmigrations & staticfiles."),
-        ("06", "Reload WSGI", "Gunicorn systemd serves\n3 workers on 127.0.0.1."),
-        ("07", "Serve HTTP", "Nginx responds HTTP 200\nat http://13.203.86.239/."),
-        ("08", "Watch 24/7", "Nagios at 13.233.158.69\nverifies all 9 checks."),
-    ]
-    for idx, (num, head, desc) in enumerate(grid_s8):
-        row = idx // 4
-        col = idx % 4
-        x = Inches(0.75) + col * col_w
-        y = Inches(2.58) if row == 0 else Inches(4.78)
-        add_num_box(s8, x, y, num, width=Inches(0.56), height=Inches(0.42), font_size=15)
-        add_text_box(s8, x, y + Inches(0.58), Inches(2.60), Inches(0.42),
-                     head, font_name=FONT_SERIF, font_size=18, bold=True, color=RGB_TEAL)
-        add_text_box(s8, x, y + Inches(1.02), Inches(2.65), Inches(1.10),
-                     desc, font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.25)
-
-    # =========================================================================
-    # SLIDE 9 — NAGIOS OBSERVABILITY & CHAOS TEST (EXACT 4-QUADRANT DIAGRAM)
-    # =========================================================================
-    s9 = prs.slides.add_slide(blank_layout)
-    add_slide_header(
-        s9,
-        "OBSERVABILITY  •  DEVOPS/NAGIOS/ (HOSTS, SERVICES & COMMANDS.CFG)",
+        s13,
+        "OBSERVABILITY  •  HOSTS.CFG, SERVICES.CFG & COMMANDS.CFG",
         "Nagios Core: observe, alert, recover",
-        page_num="09", title_size=33, gold_bar_top=Inches(1.62)
+        page_num=13, title_size=33, gold_bar_top=Inches(1.62)
     )
+    s13.shapes.add_picture(os.path.join(ASSET_DIR, "cycle_ring.png"),
+                           Inches(2.52), Inches(2.96), width=Inches(2.40), height=Inches(2.40))
 
-    s9.shapes.add_picture(os.path.join(ASSET_DIR, "cycle_ring.png"),
-                          Inches(2.52), Inches(2.96), width=Inches(2.40), height=Inches(2.40))
-
-    add_text_box(s9, Inches(0.75), Inches(2.22), Inches(1.68), Inches(0.36),
+    add_text_box(s13, Inches(0.75), Inches(2.22), Inches(1.68), Inches(0.36),
                  "Observe", font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_INK, align=PP_ALIGN.RIGHT)
-    add_text_box(s9, Inches(0.75), Inches(2.62), Inches(1.68), Inches(1.40),
-                 "Monitoring EC2\npolls App EC2\nvia NRPE (:5666)\nevery 3–5 mins.",
-                 font_name=FONT_SANS, font_size=14, color=RGB_BODY, align=PP_ALIGN.RIGHT, line_spacing=1.22)
+    add_text_box(s13, Inches(0.75), Inches(2.62), Inches(1.68), Inches(1.40),
+                 "hosts.cfg points to\n13.126.100.213 via\nNRPE (:5666).",
+                 font_name=FONT_SANS, font_size=14, color=RGB_BODY, align=PP_ALIGN.RIGHT, line_spacing=1.24)
 
-    add_text_box(s9, Inches(5.00), Inches(2.22), Inches(1.68), Inches(0.36),
+    add_text_box(s13, Inches(5.00), Inches(2.22), Inches(1.68), Inches(0.36),
                  "Compare", font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_INK, align=PP_ALIGN.LEFT)
-    add_text_box(s9, Inches(5.00), Inches(2.62), Inches(1.68), Inches(1.30),
-                 "services.cfg\ntests Warn &\nCritical limits.",
-                 font_name=FONT_SANS, font_size=14, color=RGB_BODY, align=PP_ALIGN.LEFT, line_spacing=1.22)
+    add_text_box(s13, Inches(5.00), Inches(2.62), Inches(1.68), Inches(1.30),
+                 "commands.cfg maps\n$HOSTADDRESS$ &\nservices.cfg limits.",
+                 font_name=FONT_SANS, font_size=14, color=RGB_BODY, align=PP_ALIGN.LEFT, line_spacing=1.24)
 
-    add_text_box(s9, Inches(0.75), Inches(4.56), Inches(1.68), Inches(0.36),
+    add_text_box(s13, Inches(0.75), Inches(4.56), Inches(1.68), Inches(0.36),
                  "Recover", font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_INK, align=PP_ALIGN.RIGHT)
-    add_text_box(s9, Inches(0.75), Inches(4.96), Inches(1.68), Inches(1.30),
-                 "Restart Gunicorn,\nverify Nagios\nreturns to OK.",
-                 font_name=FONT_SANS, font_size=14, color=RGB_BODY, align=PP_ALIGN.RIGHT, line_spacing=1.22)
+    add_text_box(s13, Inches(0.75), Inches(4.96), Inches(1.68), Inches(1.30),
+                 "Restart Gunicorn;\nNagios returns to\nGREEN (OK).",
+                 font_name=FONT_SANS, font_size=14, color=RGB_BODY, align=PP_ALIGN.RIGHT, line_spacing=1.24)
 
-    add_text_box(s9, Inches(5.00), Inches(4.56), Inches(1.68), Inches(0.36),
+    add_text_box(s13, Inches(5.00), Inches(4.56), Inches(1.68), Inches(0.36),
                  "Alert", font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_INK, align=PP_ALIGN.LEFT)
-    add_text_box(s9, Inches(5.00), Inches(4.96), Inches(1.68), Inches(1.40),
-                 "Chaos test:\nstop Gunicorn\n-> CRITICAL red.",
-                 font_name=FONT_SANS, font_size=14, color=RGB_BODY, align=PP_ALIGN.LEFT, line_spacing=1.22)
+    add_text_box(s13, Inches(5.00), Inches(4.96), Inches(1.68), Inches(1.40),
+                 "Threshold breach\ntriggers RED\nCRITICAL state.",
+                 font_name=FONT_SANS, font_size=14, color=RGB_BODY, align=PP_ALIGN.LEFT, line_spacing=1.24)
 
-    # Right Half: Nine operational health checks with live observed proof
-    add_text_box(s9, Inches(6.90), Inches(2.22), Inches(5.7), Inches(0.45),
-                 "Nine verified live health checks", font_name=FONT_SERIF, font_size=20.5, bold=True, color=RGB_TEAL)
+    add_text_box(s13, Inches(6.90), Inches(2.22), Inches(5.7), Inches(0.45),
+                 "17/17 checks verified OK (0 Problems)", font_name=FONT_SERIF, font_size=20.5, bold=True, color=RGB_TEAL)
 
-    add_text_box(s9, Inches(6.90), Inches(2.84), Inches(2.75), Inches(0.68),
-                 "Infrastructure\nchecks (NRPE)", font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_TEAL, line_spacing=1.15)
-    add_text_box(s9, Inches(6.90), Inches(3.60), Inches(2.75), Inches(2.3),
-                 "• CPU load: 0.00–0.14\n  (Warn 80% / Crit 90%)\n• RAM: 31% via check_mem\n  (Warn 85% / Crit 95%)\n• Disk: 87% free (80/90%)\n• Ping & SSH (:22)",
-                 font_name=FONT_SANS, font_size=14.5, color=RGB_BODY, line_spacing=1.30)
+    add_text_box(s13, Inches(6.90), Inches(2.84), Inches(2.75), Inches(0.68),
+                 "App EC2 Infra\nchecks (NRPE)", font_name=FONT_SERIF, font_size=16, bold=True, color=RGB_TEAL, line_spacing=1.15)
+    add_text_box(s13, Inches(6.90), Inches(3.60), Inches(2.75), Inches(2.5),
+                 "• CPU load: 0.00–0.18\n  (Warn 80% / Crit 90%)\n• RAM: 32–34% (85/95%)\n• Disk: 86% free (80/90%)\n• ICMP Ping (0% loss)\n• SSH (:22 OpenSSH)",
+                 font_name=FONT_SANS, font_size=14.2, color=RGB_BODY, line_spacing=1.28)
 
-    add_text_box(s9, Inches(9.85), Inches(2.84), Inches(2.75), Inches(0.68),
-                 "Service checks\n(Web & App)", font_name=FONT_SERIF, font_size=16.5, bold=True, color=RGB_TEAL, line_spacing=1.15)
-    add_text_box(s9, Inches(9.85), Inches(3.60), Inches(2.75), Inches(2.3),
-                 "• HTTP Nginx (:80)\n• Django LMS / (200 OK)\n• Nginx: 3 active procs\n• Gunicorn: 4 WSGI procs\n• Dashboard: /nagios/",
-                 font_name=FONT_SANS, font_size=14.5, color=RGB_BODY, line_spacing=1.30)
+    add_text_box(s13, Inches(9.85), Inches(2.84), Inches(2.75), Inches(0.68),
+                 "Service & Local\nchecks (OK)", font_name=FONT_SERIF, font_size=16, bold=True, color=RGB_TEAL, line_spacing=1.15)
+    add_text_box(s13, Inches(9.85), Inches(3.60), Inches(2.75), Inches(2.5),
+                 "• HTTP Nginx (200 OK)\n• Django LMS / (200 OK)\n• Nginx: 3 active procs\n• Gunicorn: 4 WSGI procs\n• Monitor Swap: 1023 MB\n  (100% free — OK)",
+                 font_name=FONT_SANS, font_size=14.2, color=RGB_BODY, line_spacing=1.28)
 
     # =========================================================================
-    # SLIDE 10 — SECURITY + LIVE DEPLOYMENT KPI SUMMARY
+    # SLIDE 14 — PRACTICAL PROOFS 1 & 2 (LIVE AUTOMATION + PORT ISOLATION)
     # =========================================================================
-    s10 = prs.slides.add_slide(blank_layout)
+    s14 = prs.slides.add_slide(blank)
     add_slide_header(
-        s10,
-        "SECURITY + LIVE AWS RESULTS",
-        "Production security and live AWS\ndeployment verified end to end",
-        page_num=None, title_size=33, gold_bar_top=Inches(2.15)
+        s14,
+        "PRACTICAL VERIFICATION  •  PROOFS 1 & 2",
+        "Proving automated deployment and\nNginx-to-Gunicorn port isolation live",
+        page_num=14, title_size=32, gold_bar_top=Inches(2.12)
     )
 
-    cols_s10 = [
-        ("icon_globe_leaf.png", "Zero Secrets in GitHub",
+    # Left Card: Proof 1
+    add_num_box(s14, Inches(0.75), Inches(2.56), "01", width=Inches(0.62), height=Inches(0.46), font_size=17)
+    add_text_box(s14, Inches(1.52), Inches(2.54), Inches(4.6), Inches(0.75),
+                 "Proof 1: Repeatable Zero-SSH\nDeployment (Ansible)",
+                 font_name=FONT_SERIF, font_size=18, bold=True, color=RGB_TEAL, line_spacing=1.12)
+    add_text_box(
+        s14, Inches(0.75), Inches(3.48), Inches(5.4), Inches(3.2),
+        "• Run from Control Node (Mac):\n"
+        "  ansible-playbook -i inventory.ini playbooks/deploy.yml\n\n"
+        "• Proves: GitHub pull, venv, .env ALLOWED_HOSTS,\n"
+        "  migrations, collectstatic & Gunicorn/Nginx restart\n"
+        "  complete automatically with failed=0.\n\n"
+        "• Re-running preserves existing SQLite data cleanly.",
+        font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.28
+    )
+
+    add_vline(s14, Inches(6.48), Inches(2.54), Inches(4.10))
+
+    # Right Card: Proof 2
+    add_num_box(s14, Inches(6.82), Inches(2.56), "02", width=Inches(0.62), height=Inches(0.46), font_size=17)
+    add_text_box(s14, Inches(7.58), Inches(2.54), Inches(4.95), Inches(0.75),
+                 "Proof 2: Port 8000 Isolation\n(Nginx Reverse Proxy)",
+                 font_name=FONT_SERIF, font_size=18, bold=True, color=RGB_TEAL, line_spacing=1.12)
+    add_text_box(
+        s14, Inches(6.82), Inches(3.48), Inches(5.7), Inches(3.2),
+        "• Browser Test: http://13.126.100.213/ -> 200 OK,\n"
+        "  while http://13.126.100.213:8000/ times out.\n\n"
+        "• Server Socket Proof (ss -tulpn):\n"
+        "  - Nginx listens publicly on 0.0.0.0:80\n"
+        "  - Gunicorn binds ONLY to 127.0.0.1:8000\n\n"
+        "• AWS edutrack-app-sg also blocks external Port 8000.",
+        font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.28
+    )
+
+    # =========================================================================
+    # SLIDE 15 — PRACTICAL PROOFS 3 & 4 (LIVE LMS + CHAOS FAILURE & RECOVERY)
+    # =========================================================================
+    s15 = prs.slides.add_slide(blank)
+    add_slide_header(
+        s15,
+        "PRACTICAL VERIFICATION  •  PROOFS 3 & 4",
+        "Proving real-time campus workflows\nand live Nagios outage recovery",
+        page_num=15, title_size=32, gold_bar_top=Inches(2.12)
+    )
+
+    add_num_box(s15, Inches(0.75), Inches(2.56), "03", width=Inches(0.62), height=Inches(0.46), font_size=17)
+    add_text_box(s15, Inches(1.52), Inches(2.54), Inches(4.6), Inches(0.75),
+                 "Proof 3: Real-Time LMS\nLive on AWS Cloud",
+                 font_name=FONT_SERIF, font_size=18, bold=True, color=RGB_TEAL, line_spacing=1.12)
+    add_text_box(
+        s15, Inches(0.75), Inches(3.48), Inches(5.4), Inches(3.2),
+        "• Open http://13.126.100.213/ and sign in:\n"
+        "  student_alex / student123 (or teacher_sarah).\n\n"
+        "• Interactive Transactions: Submit timed Quizzes,\n"
+        "  pay pending Fee Invoices via Quick-Pay AJAX,\n"
+        "  check Hostel room status & Attendance %.\n\n"
+        "• Dashboard Chart.js graphs update in real time.",
+        font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.28
+    )
+
+    add_vline(s15, Inches(6.48), Inches(2.54), Inches(4.10))
+
+    add_num_box(s15, Inches(6.82), Inches(2.56), "04", width=Inches(0.62), height=Inches(0.46), font_size=17)
+    add_text_box(s15, Inches(7.58), Inches(2.54), Inches(4.95), Inches(0.75),
+                 "Proof 4: Chaos Crash &\nInstant Nagios Recovery",
+                 font_name=FONT_SERIF, font_size=18, bold=True, color=RGB_TEAL, line_spacing=1.12)
+    add_text_box(
+        s15, Inches(6.82), Inches(3.48), Inches(5.7), Inches(3.2),
+        "1. Baseline: All 17 Nagios services green OK.\n"
+        "2. Inject Crash: sudo systemctl stop gunicorn\n"
+        "   -> Site returns 502 Bad Gateway.\n"
+        "3. Nagios Alert: Re-schedule check -> Gunicorn &\n"
+        "   Django services turn RED (CRITICAL).\n"
+        "4. Recover: sudo systemctl start gunicorn\n"
+        "   -> Nagios & LMS auto-return to GREEN (OK).",
+        font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.28
+    )
+
+    # =========================================================================
+    # SLIDE 16 — SECURITY + LIVE METRICS SUMMARY
+    # =========================================================================
+    s16 = prs.slides.add_slide(blank)
+    add_slide_header(
+        s16,
+        "SECURITY + LIVE METRICS",
+        "Security, least-privilege access,\nand verified deployment summary",
+        page_num=16, title_size=32, gold_bar_top=Inches(2.12)
+    )
+    cols_s16 = [
+        ("icon_globe_leaf.png", "Zero Secrets Exposed",
          "SECRET_KEY, DEBUG=False,\nand ALLOWED_HOSTS live\nin server .env; terraform.tfvars\n& *.pem stay gitignored.",
          "1 Mac", "CENTRAL CONTROL NODE"),
         ("icon_key.png", "Least-Privilege AWS",
-         "Gunicorn hides on 127.0.0.1\nbehind Nginx; Security Groups\nopen only 22, 80, 443 & 5666\nwith edutrack-key.pem.",
+         "edutrack-app-sg opens only\n22, 80, 443, 5666 & ICMP;\nGunicorn hides on 127.0.0.1\nbehind Nginx.",
          "2 EC2", "MANAGED NODES (APP + NAGIOS)"),
-        ("icon_deploy.png", "Live Endpoints & Cleanup",
-         "LMS live at 13.203.86.239 &\nNagios at 13.233.158.69;\nverify_deployment.sh & destroy\nscripts ensure safe teardown.",
-         "9 OK", "LIVE VERIFIED HEALTH CHECKS"),
+        ("icon_deploy.png", "Cost & Clean Isolation",
+         "All automation resides inside\ndevops/ without altering LMS\ncode; destroy_all.sh stops\nAWS charges anytime.",
+         "17 OK", "LIVE NAGIOS SERVICES (0 PROBS)"),
     ]
     col3_w = Inches(3.94)
-    for i, (icon_f, head, desc, stat_val, stat_lbl) in enumerate(cols_s10):
+    for i, (icon_f, head, desc, stat_val, stat_lbl) in enumerate(cols_s16):
         x = Inches(0.75) + i * col3_w
-        s10.shapes.add_picture(os.path.join(ASSET_DIR, icon_f), x + Inches(0.24), Inches(2.50),
+        s16.shapes.add_picture(os.path.join(ASSET_DIR, icon_f), x + Inches(0.24), Inches(2.48),
                                width=Inches(0.62), height=Inches(0.62))
-        add_text_box(s10, x + Inches(0.24), Inches(3.28), Inches(3.45), Inches(0.45),
+        add_text_box(s16, x + Inches(0.24), Inches(3.26), Inches(3.45), Inches(0.45),
                      head, font_name=FONT_SERIF, font_size=17.5, bold=True, color=RGB_TEAL)
-        add_text_box(s10, x + Inches(0.24), Inches(3.82), Inches(3.45), Inches(1.85),
+        add_text_box(s16, x + Inches(0.24), Inches(3.80), Inches(3.45), Inches(1.85),
                      desc, font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.26)
 
         if i > 0:
-            add_vline(s10, x, Inches(2.52), Inches(3.15))
+            add_vline(s16, x, Inches(2.50), Inches(3.15))
 
-        add_text_box(s10, x, Inches(5.88), col3_w, Inches(0.65),
+        add_text_box(s16, x, Inches(5.86), col3_w, Inches(0.65),
                      stat_val, font_name=FONT_SERIF, font_size=36, bold=True, color=RGB_INK, align=PP_ALIGN.CENTER)
-        add_text_box(s10, x, Inches(6.60), col3_w, Inches(0.32),
+        add_text_box(s16, x, Inches(6.58), col3_w, Inches(0.32),
                      stat_lbl, font_name=FONT_SANS, font_size=10.5, color=RGB_OCHRE, align=PP_ALIGN.CENTER)
+
+    # =========================================================================
+    # SLIDE 17 — FUTURE SCOPE & CONCLUSION / THANK YOU
+    # =========================================================================
+    s17 = prs.slides.add_slide(blank)
+    add_slide_header(
+        s17,
+        "FUTURE SCOPE & CONCLUSION",
+        "Built for institutional growth:\nfuture roadmap and live Q&A",
+        page_num=None, title_size=32, gold_bar_top=Inches(2.12)
+    )
+    cols_s17 = [
+        ("01", "CI/CD & HTTPS",
+         "GitHub Actions triggers\ntests & Ansible on push;\nRoute 53 + Let's Encrypt\nenable SSL on Port 443."),
+        ("02", "RDS, S3 & Auto-Scale",
+         "Migrate SQLite to AWS RDS\nPostgreSQL (libpq-dev ready),\nmedia to S3 & scale EC2\nbehind an AWS ALB."),
+        ("03", "Self-Healing & LMS",
+         "Nagios Slack/Email alerts\n+ Ansible auto-remediation;\npayment gateway & REST\nAPIs for mobile apps."),
+    ]
+    for i, (num, head, desc) in enumerate(cols_s17):
+        x = Inches(0.75) + i * col3_w
+        add_num_box(s17, x + Inches(0.22), Inches(2.50), num, width=Inches(0.56), height=Inches(0.42), font_size=15)
+        add_hline(s17, x + Inches(0.22), Inches(3.08), Inches(3.40), color=RGB_GOLD, thickness=Inches(0.015))
+        add_text_box(s17, x + Inches(0.22), Inches(3.26), Inches(3.45), Inches(0.45),
+                     head, font_name=FONT_SERIF, font_size=18, bold=True, color=RGB_TEAL)
+        add_text_box(s17, x + Inches(0.22), Inches(3.78), Inches(3.45), Inches(1.85),
+                     desc, font_name=FONT_SANS, font_size=15, color=RGB_BODY, line_spacing=1.26)
+        if i > 0:
+            add_vline(s17, x, Inches(2.50), Inches(3.10))
+
+    # Clean bottom conclusion & Thank You bar
+    add_hline(s17, Inches(0.75), Inches(5.82), Inches(11.83), color=RGB_GOLD, thickness=Inches(0.02))
+    add_text_box(
+        s17, Inches(0.75), Inches(5.98), Inches(7.5), Inches(0.95),
+        "Thank You!  Questions & Live Demo Ready\n"
+        "Om Prakash Kewatiya (12316999)  •  B.Tech CSE (K2O2314)  •  Guide: Dr. Harpreet Kaur",
+        font_name=FONT_SERIF, font_size=16, bold=True, color=RGB_INK, line_spacing=1.32
+    )
+    add_text_box(
+        s17, Inches(8.4), Inches(6.02), Inches(4.18), Inches(0.90),
+        "LMS: http://13.126.100.213/\nNagios: http://65.2.127.102/nagios/",
+        font_name=FONT_SANS, font_size=14.5, bold=True, color=RGB_TEAL, align=PP_ALIGN.RIGHT, line_spacing=1.35
+    )
 
     prs.save(output_path)
     print(f"Presentation saved successfully: {output_path} ({len(prs.slides)} slides)")
