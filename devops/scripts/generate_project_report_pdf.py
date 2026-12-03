@@ -6,9 +6,7 @@ matching the exact structure, visual formatting, typography, color-coded
 diagrams, tables, and page numbering of the supplied university template.
 """
 
-import math
 import os
-from PIL import Image, ImageDraw, ImageFont
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.units import inch
@@ -23,7 +21,6 @@ from reportlab.platypus import (
 from reportlab.pdfgen import canvas
 
 
-ASSET_DIR = "/tmp/edutrack_report_assets"
 PROJECT_TITLE_SHORT = "EDUTRACK: SMART LEARNING MANAGEMENT SYSTEM"
 
 
@@ -52,67 +49,12 @@ def register_fonts():
 
 
 def create_lpu_logo():
-    """Create a crisp monochrome Lovely Professional University emblem matching the cover page."""
-    os.makedirs(ASSET_DIR, exist_ok=True)
-    logo_path = os.path.join(ASSET_DIR, "lpu_logo.png")
-
-    w, h = 1100, 320
-    img = Image.new("RGBA", (w, h), (255, 255, 255, 255))
-    d = ImageDraw.Draw(img)
-
-    ink = (45, 45, 45, 255)
-    gray_box = (115, 115, 115, 255)
-
-    # Top and bottom double border bars
-    d.rectangle([20, 12, w - 20, 18], fill=ink)
-    d.rectangle([20, 24, w - 20, 27], fill=ink)
-    d.rectangle([20, h - 27, w - 20, h - 24], fill=ink)
-    d.rectangle([20, h - 18, w - 20, h - 12], fill=ink)
-
-    # Vertical divider between circular seal and text
-    d.line([360, 28, 360, h - 28], fill=ink, width=4)
-
-    # Circular University Seal on the left
-    cx, cy = 190, h // 2
-    r_outer = 115
-    r_inner = 78
-    d.ellipse([cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer], outline=ink, width=4)
-    d.ellipse([cx - r_inner, cy - r_inner, cx + r_inner, cy + r_inner], outline=ink, width=3)
-
-    # Sunburst rays inside inner circle
-    for deg in range(195, 355, 22):
-        rad = math.radians(deg)
-        x1 = cx + 18 * math.cos(rad)
-        y1 = (cy + 38) + 18 * math.sin(rad)
-        x2 = cx + 74 * math.cos(rad)
-        y2 = (cy + 38) + 74 * math.sin(rad)
-        d.line([x1, y1, x2, y2], fill=ink, width=7)
-    d.arc([cx - 32, cy + 12, cx + 32, cy + 68], start=180, end=360, fill=ink, width=5)
-    d.line([cx - 58, cy + 42, cx + 58, cy + 42], fill=ink, width=4)
-
-    try:
-        seal_font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 16)
-        big_font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 52)
-    except Exception:
-        seal_font = ImageFont.load_default()
-        big_font = ImageFont.load_default()
-
-    d.text((cx - 60, cy - 102), "LOVELY PROF. UNIV.", fill=ink, font=seal_font)
-    d.text((cx - 52, cy + 84), "PUNJAB (INDIA)", fill=ink, font=seal_font)
-
-    # Right side: [L] OVELY / [P] ROFESSIONAL / [U] NIVERSITY
-    rows = [("L", "OVELY"), ("P", "ROFESSIONAL"), ("U", "NIVERSITY")]
-    start_y = 48
-    for idx, (initial, rest) in enumerate(rows):
-        ry = start_y + idx * 78
-        # Square gray box for first letter
-        d.rectangle([395, ry, 455, ry + 60], fill=gray_box, outline=ink, width=3)
-        d.text((409, ry + 4), initial, fill=(255, 255, 255, 255), font=big_font)
-        d.text((472, ry + 4), rest, fill=ink, font=big_font)
-
-    img_resized = img.resize((550, 160), Image.Resampling.LANCZOS)
-    img_resized.save(logo_path, "PNG")
-    return logo_path
+    """Return the exact original Lovely Professional University logo extracted from the template."""
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    original_logo = os.path.join(script_dir, "assets", "lpu_logo_original.jpg")
+    if os.path.exists(original_logo):
+        return original_logo
+    raise FileNotFoundError(f"Original university logo not found at {original_logo}")
 
 
 class ReportCanvas(canvas.Canvas):
@@ -274,8 +216,8 @@ def build_report_pdf(output_path):
     story.append(Paragraph("SCHOOL OF COMPUTER SCIENCE AND ENGINEERING", cover_bold))
     story.append(Paragraph("LOVELY PROFESSIONAL UNIVERSITY", cover_bold))
     story.append(Paragraph("PHAGWARA, PUNJAB", cover_bold))
-    story.append(Spacer(1, 34))
-    logo_img = RLImage(logo_path, width=3.9 * inch, height=1.13 * inch)
+    story.append(Spacer(1, 22))
+    logo_img = RLImage(logo_path, width=3.85 * inch, height=(3.85 * 283.0 / 680.0) * inch)
     logo_img.hAlign = "CENTER"
     story.append(logo_img)
     story.append(PageBreak())
