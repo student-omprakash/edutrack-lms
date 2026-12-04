@@ -185,11 +185,12 @@
         group: nagios
         mode: "0644"
 
-    - name: Replace APP_SERVER_IP placeholder in hosts.cfg
-      ansible.builtin.replace:
+    - name: Set App Server IP dynamically in hosts.cfg
+      ansible.builtin.lineinfile:
         path: /usr/local/nagios/etc/objects/hosts.cfg
-        regexp: "APP_SERVER_IP"
-        replace: "{{ app_server_ip }}"
+        regexp: "^\\s*address\\s+"
+        line: "    address                 {{ app_server_ip }}"
+      notify: Restart Nagios
 
     - name: Copy Nagios services configuration
       ansible.builtin.copy:
@@ -251,4 +252,9 @@
     - name: Restart Apache
       ansible.builtin.systemd:
         name: apache2
+        state: restarted
+
+    - name: Restart Nagios
+      ansible.builtin.systemd:
+        name: nagios
         state: restarted

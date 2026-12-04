@@ -15,7 +15,7 @@
 
 # ── App Server Security Group ────────────────────────────────
 resource "aws_security_group" "app_sg" {
-  name        = "${var.project_name}-app-sg"
+  name        = var.app_sg_name
   description = "Security group for EduTrack LMS application server"
 
   # Allow SSH (port 22) — needed for Ansible to connect and deploy
@@ -84,7 +84,7 @@ resource "aws_security_group" "app_sg" {
 
 # ── Monitoring Server Security Group ─────────────────────────
 resource "aws_security_group" "monitoring_sg" {
-  name        = "${var.project_name}-monitoring-sg"
+  name        = var.monitoring_sg_name
   description = "Security group for Nagios monitoring server"
 
   # SSH access

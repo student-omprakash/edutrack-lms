@@ -34,6 +34,9 @@ echo -e "${BLUE}║   EduTrack LMS — Full Deployment Pipeline    ║${NC}"
 echo -e "${BLUE}╚══════════════════════════════════════════════╝${NC}"
 echo ""
 
+# Optional: scale extra EC2 worker nodes cleanly: EXTRA_APP_COUNT=3 ./devops/scripts/deploy_all.sh
+EXTRA_APP_COUNT="${EXTRA_APP_COUNT:-0}"
+
 # ── Prerequisite Checks ──────────────────────────────────────
 for cmd in terraform ansible-playbook; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -42,26 +45,15 @@ for cmd in terraform ansible-playbook; do
     fi
 done
 
-if [ ! -f "devops/terraform/terraform.tfvars" ]; then
-    echo -e "${RED}❌ Error: devops/terraform/terraform.tfvars not found.${NC}"
-    echo "   Run: cp devops/terraform/terraform.tfvars.example devops/terraform/terraform.tfvars"
-    echo "   Then add your AWS keys and key_pair_name."
-    exit 1
-fi
-
-if [ ! -f "devops/ansible/inventory.ini" ]; then
-    cp devops/ansible/inventory.ini.example devops/ansible/inventory.ini
-fi
-
 # ── Phase 1: Terraform ───────────────────────────────────────
-echo -e "${YELLOW}📦 Phase 1: Provisioning AWS Infrastructure with Terraform...${NC}"
+echo -e "${YELLOW}📦 Phase 1: Provisioning AWS Infrastructure with Terraform (extra_app_count=${EXTRA_APP_COUNT})...${NC}"
 cd devops/terraform/
 
 echo "  → Running terraform init..."
 terraform init
 
 echo "  → Running terraform plan (preview)..."
-terraform plan
+terraform plan -var="extra_app_count=${EXTRA_APP_COUNT}"
 
 echo ""
 echo -e "${YELLOW}⚠️  Review the plan above. Continue with terraform apply? [y/N]${NC}"
@@ -72,29 +64,21 @@ if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
 fi
 
 echo "  → Running terraform apply..."
-terraform apply -auto-approve
+terraform apply -auto-approve -var="extra_app_count=${EXTRA_APP_COUNT}"
 
-# Save IP addresses from Terraform output
+# Save IP addresses from Terraform output (inventory.ini is auto-written by Terraform local_file)
 APP_SERVER_IP=$(terraform output -raw app_server_public_ip)
 MONITORING_IP=$(terraform output -raw monitoring_server_public_ip)
 
-echo -e "${GREEN}✅ Infrastructure created!${NC}"
+echo -e "${GREEN}✅ Infrastructure ready & devops/ansible/inventory.ini auto-generated!${NC}"
 echo "   App Server IP:        $APP_SERVER_IP"
 echo "   Monitoring Server IP: $MONITORING_IP"
 
 cd ../..
 
-# ── Update Ansible inventory with real IPs ───────────────────
-echo -e "${YELLOW}📝 Updating Ansible inventory with server IPs...${NC}"
-KEY_NAME=$(grep "key_pair_name" devops/terraform/terraform.tfvars | cut -d'"' -f2)
-sed -i.bak "s/APP_SERVER_IP/$APP_SERVER_IP/g" devops/ansible/inventory.ini
-sed -i.bak "s/MONITORING_SERVER_IP/$MONITORING_IP/g" devops/ansible/inventory.ini
-sed -i.bak "s/YOUR_KEY_NAME/$KEY_NAME/g" devops/ansible/inventory.ini
-echo -e "${GREEN}✅ inventory.ini updated${NC}"
-
-# Wait for EC2 instances to be ready
-echo -e "${YELLOW}⏳ Waiting 60 seconds for EC2 instances to initialize...${NC}"
-sleep 60
+# Wait for SSH readiness if new instances were launched
+echo -e "${YELLOW}⏳ Waiting 20 seconds for EC2 SSH readiness...${NC}"
+sleep 20
 
 # ── Phase 2: Ansible — Deploy Django LMS ─────────────────────
 echo -e "${YELLOW}🚀 Phase 2: Deploying Django LMS with Ansible...${NC}"

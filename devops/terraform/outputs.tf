@@ -27,6 +27,16 @@ output "monitoring_server_public_dns" {
   value       = aws_instance.monitoring_server.public_dns
 }
 
+output "extra_app_server_ids" {
+  description = "Instance IDs of extra scalable app/worker instances created via count"
+  value       = aws_instance.extra_app_servers[*].id
+}
+
+output "extra_app_server_public_ips" {
+  description = "Public IP addresses of extra scalable app/worker instances"
+  value       = aws_instance.extra_app_servers[*].public_ip
+}
+
 output "ssh_app_server_command" {
   description = "SSH command to connect to your application server"
   value       = "ssh -i ~/.ssh/${var.key_pair_name}.pem ubuntu@${aws_instance.app_server.public_ip}"

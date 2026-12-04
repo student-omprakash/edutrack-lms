@@ -12,21 +12,23 @@ variable "aws_region" {
 }
 
 variable "aws_access_key" {
-  description = "AWS Access Key ID — set in terraform.tfvars, never hardcode here"
+  description = "Optional AWS Access Key ID (leave empty to use ~/.aws/credentials automatically)"
   type        = string
-  sensitive   = true  # Terraform will hide this in output logs
+  default     = ""
+  sensitive   = true
 }
 
 variable "aws_secret_key" {
-  description = "AWS Secret Access Key — set in terraform.tfvars, never hardcode here"
+  description = "Optional AWS Secret Access Key (leave empty to use ~/.aws/credentials automatically)"
   type        = string
+  default     = ""
   sensitive   = true
 }
 
 variable "key_pair_name" {
   description = "Name of the existing AWS key pair (.pem file) for SSH access"
   type        = string
-  # Example: "my-aws-key"  (the name shown in AWS Console → EC2 → Key Pairs)
+  default     = "edutrack-key"
 }
 
 variable "app_instance_type" {
@@ -39,6 +41,30 @@ variable "monitoring_instance_type" {
   description = "EC2 instance type for the Nagios monitoring server"
   type        = string
   default     = "t3.micro"  # Free tier eligible in ap-south-1
+}
+
+variable "extra_app_count" {
+  description = "Number of extra EC2 app/worker instances to create via Terraform count (e.g. -var='extra_app_count=3')"
+  type        = number
+  default     = 0
+}
+
+variable "extra_app_instance_type" {
+  description = "EC2 instance type for extra instances (t2.micro uses 1 vCPU so multiple nodes fit AWS 8-vCPU quota)"
+  type        = string
+  default     = "t2.micro"
+}
+
+variable "app_sg_name" {
+  description = "Security group name for the Django application server(s)"
+  type        = string
+  default     = "edutrack-app-sg"
+}
+
+variable "monitoring_sg_name" {
+  description = "Security group name for the Nagios monitoring server"
+  type        = string
+  default     = "edutrack-monitoring-sg"
 }
 
 variable "ubuntu_ami" {
