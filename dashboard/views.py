@@ -1,8 +1,12 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import get_user_model
+from django.http import JsonResponse
+from django.utils import timezone
+from django.db import connection
 from courses.models import Course, Enrollment, Lesson, LessonProgress
 from assignments.models import Assignment, Submission
-from quizzes.models import Quiz, QuizAttempt
+from quizzes.models import Quiz, QuizAttempt, LiveQuizSession
 from academics.models import StudentAcademicProfile, Attendance
 from hostels.models import HostelAllocation
 from fees.models import FeeInvoice, Payment
@@ -98,3 +102,30 @@ def dashboard(request):
         }
 
     return render(request, 'dashboard/dashboard.html', context)
+
+
+def api_health(request):
+    """REST JSON health-check & live ORM telemetry endpoint."""
+    db_ok = True
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except Exception:
+        db_ok = False
+
+    User = get_user_model()
+    return JsonResponse({
+        'status': 'healthy' if db_ok else 'degraded',
+        'application': 'EduTrack Smart LMS',
+        'database': 'connected' if db_ok else 'error',
+        'timestamp': timezone.now().isoformat(),
+        'metrics': {
+            'users': User.objects.count(),
+            'active_courses': Course.objects.filter(is_active=True).count(),
+            'quizzes': Quiz.objects.count(),
+            'completed_quiz_attempts': QuizAttempt.objects.filter(completed_at__isnull=False).count(),
+            'active_live_quiz_sessions': LiveQuizSession.objects.filter(status=LiveQuizSession.STATUS_LIVE).count(),
+            'assignments': Assignment.objects.count(),
+        },
+    }, status=200 if db_ok else 503)

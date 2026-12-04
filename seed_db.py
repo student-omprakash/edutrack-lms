@@ -9,7 +9,7 @@ django.setup()
 from accounts.models import User
 from courses.models import Course, Enrollment, Lesson, LessonProgress
 from assignments.models import Assignment, Submission
-from quizzes.models import Quiz, Question, Choice, QuizAttempt, QuizAnswer
+from quizzes.models import Quiz, Question, Choice, QuizAttempt, QuizAnswer, LiveQuizSession
 from academics.models import Department, Program, Semester, StudentAcademicProfile, Timetable, Attendance
 from hostels.models import Hostel, Room, HostelAllocation
 from fees.models import FeeCategory, FeeInvoice, Payment
@@ -173,6 +173,15 @@ def seed_data():
         if not q.choices.exists():
             for c_text in choices:
                 Choice.objects.create(question=q, text=c_text, is_correct=(c_text == correct))
+
+    LiveQuizSession.objects.get_or_create(
+        session_code='LIVE26',
+        defaults={
+            'quiz': quiz1,
+            'host': teacher,
+            'status': LiveQuizSession.STATUS_LIVE,
+        }
+    )
 
     # ==========================================
     # ACADEMICS SEEDING

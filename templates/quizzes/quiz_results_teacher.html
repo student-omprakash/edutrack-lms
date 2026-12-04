@@ -1,85 +1,144 @@
 {% extends 'base.html' %}
-{% block title %}Results — {{ quiz.title }}{% endblock %}
+{% block title %}Results Analytics — {{ quiz.title }}{% endblock %}
 {% block content %}
 <div class="container py-4">
   <nav aria-label="breadcrumb" class="mb-3">
     <ol class="breadcrumb">
       <li class="breadcrumb-item"><a href="{% url 'quizzes:quiz_list' %}">Quizzes</a></li>
       <li class="breadcrumb-item"><a href="{% url 'quizzes:quiz_detail' quiz.pk %}">{{ quiz.title }}</a></li>
-      <li class="breadcrumb-item active">Student Results</li>
+      <li class="breadcrumb-item active">Student Results & Analytics</li>
     </ol>
   </nav>
 
   <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
     <div>
-      <h3 class="fw-bold mb-1"><i class="bi bi-bar-chart-fill text-success me-2"></i>Quiz Results</h3>
+      <h3 class="fw-bold mb-1"><i class="fa-solid fa-chart-column text-success me-2"></i>Quiz Results & Analytics</h3>
       <p class="text-muted mb-0">{{ quiz.title }} &mdash; {{ quiz.course.title }}</p>
     </div>
-    <a href="{% url 'quizzes:quiz_detail' quiz.pk %}" class="btn btn-outline-secondary">
-      <i class="bi bi-arrow-left me-1"></i>Back to Quiz
-    </a>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'quizzes:export_quiz_results_csv' quiz.pk %}" class="btn btn-success">
+        <i class="fa-solid fa-file-csv me-1"></i> Download CSV Gradebook
+      </a>
+      <form method="post" action="{% url 'quizzes:host_live_quiz' quiz.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">
+          <i class="fa-solid fa-tower-broadcast me-1"></i> Host Live Session
+        </button>
+      </form>
+      <a href="{% url 'quizzes:quiz_detail' quiz.pk %}" class="btn btn-outline-secondary">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back
+      </a>
+    </div>
   </div>
 
-  <!-- Summary Stats -->
   {% if attempts %}
-  {% with total=attempts|length %}
+  <!-- Summary Stats -->
   <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
       <div class="card border-0 shadow-sm text-center p-3">
-        <div class="fs-2 fw-bold text-primary">{{ total }}</div>
+        <div class="fs-2 fw-bold text-primary">{{ attempts|length }}</div>
         <div class="text-muted small">Total Attempts</div>
       </div>
     </div>
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
       <div class="card border-0 shadow-sm text-center p-3">
-        <div class="fs-2 fw-bold text-success">
-          {% with passed_count=0 %}
-          {% for a in attempts %}{% if a.passed %}{% with passed_count=passed_count|add:1 %}{% endwith %}{% endif %}{% endfor %}
-          {{ attempts|length }}
-          {% endwith %}
-        </div>
-        <div class="text-muted small">Completed</div>
+        <div class="fs-2 fw-bold text-success">{{ passed_count }} ({{ pass_rate }}%)</div>
+        <div class="text-muted small">Passed (Pass Mark: {{ quiz.pass_mark }}%)</div>
       </div>
     </div>
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
       <div class="card border-0 shadow-sm text-center p-3">
-        <div class="fs-2 fw-bold text-warning">{{ quiz.pass_mark }}%</div>
-        <div class="text-muted small">Pass Mark</div>
+        <div class="fs-2 fw-bold text-info">{{ avg_score }}%</div>
+        <div class="text-muted small">Average Score (Best: {{ highest_score }}%)</div>
       </div>
     </div>
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
       <div class="card border-0 shadow-sm text-center p-3">
-        <div class="fs-2 fw-bold text-info">{{ quiz.time_limit }}m</div>
-        <div class="text-muted small">Time Limit</div>
+        <div class="fs-2 fw-bold text-warning">{{ avg_time_display }}</div>
+        <div class="text-muted small">Avg Completion Time</div>
       </div>
     </div>
   </div>
-  {% endwith %}
+
+  {% if question_stats %}
+  <!-- Question Accuracy Analytics Chart -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3">
+      <h5 class="fw-bold mb-0"><i class="fa-solid fa-bullseye text-primary me-2"></i>Question-Wise Accuracy Breakdown</h5>
+    </div>
+    <div class="card-body">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-6" style="height: 240px;">
+          <canvas id="teacherAccuracyChart"></canvas>
+        </div>
+        <div class="col-lg-6">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Q#</th>
+                  <th>Question</th>
+                  <th class="text-center">Correct</th>
+                  <th class="text-center">Accuracy</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for qs in question_stats %}
+                <tr>
+                  <td class="fw-bold">Q{{ qs.order }}</td>
+                  <td class="small">{{ qs.text|truncatechars:48 }}</td>
+                  <td class="text-center small">{{ qs.correct_total }} / {{ qs.answered_total }}</td>
+                  <td class="text-center">
+                    <span class="badge {% if qs.accuracy >= 70 %}bg-success{% elif qs.accuracy >= 40 %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                      {{ qs.accuracy }}%
+                    </span>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   <!-- Results Table -->
   <div class="card border-0 shadow-sm">
-    <div class="card-header bg-dark text-white">
-      <h5 class="mb-0"><i class="bi bi-table me-2"></i>Attempt Details</h5>
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+      <h5 class="mb-0"><i class="fa-solid fa-table me-2"></i>Student Attempt Details</h5>
+      <span class="badge bg-light text-dark">Ranked by Score & Speed</span>
     </div>
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
         <thead class="table-light">
           <tr>
-            <th>#</th>
+            <th>Rank</th>
             <th>Student</th>
+            <th>Mode</th>
             <th>Score</th>
             <th>Percentage</th>
+            <th>Time</th>
             <th>Status</th>
             <th>Date</th>
+            <th>Review</th>
           </tr>
         </thead>
         <tbody>
           {% for attempt in attempts %}
           <tr>
-            <td class="text-muted">{{ forloop.counter }}</td>
+            <td class="fw-bold text-primary">#{{ forloop.counter }}</td>
             <td>
               <div class="fw-semibold">{{ attempt.student.get_full_name|default:attempt.student.username }}</div>
-              <small class="text-muted">{{ attempt.student.email }}</small>
+              <small class="text-muted">@{{ attempt.student.username }}</small>
+            </td>
+            <td>
+              {% if attempt.live_session %}
+                <span class="badge bg-danger-subtle text-danger border">Live {{ attempt.live_session.session_code }}</span>
+              {% else %}
+                <span class="badge bg-light text-dark border">Standard</span>
+              {% endif %}
             </td>
             <td>
               <span class="fw-bold">{{ attempt.score }}</span>
@@ -87,7 +146,7 @@
             </td>
             <td>
               <div class="d-flex align-items-center gap-2">
-                <div class="progress flex-grow-1" style="height:16px; min-width:80px;">
+                <div class="progress flex-grow-1" style="height:14px; min-width:75px;">
                   <div class="progress-bar {% if attempt.passed %}bg-success{% else %}bg-danger{% endif %}"
                        role="progressbar"
                        style="width:{{ attempt.percentage }}%">
@@ -96,18 +155,20 @@
                 <span class="small fw-semibold">{{ attempt.percentage }}%</span>
               </div>
             </td>
+            <td class="small text-muted">{{ attempt.duration_display }}</td>
             <td>
               {% if attempt.passed %}
-              <span class="badge bg-success px-3 py-2">
-                <i class="bi bi-check-circle me-1"></i>Passed
-              </span>
+              <span class="badge bg-success px-2 py-1">Passed</span>
               {% else %}
-              <span class="badge bg-danger px-3 py-2">
-                <i class="bi bi-x-circle me-1"></i>Failed
-              </span>
+              <span class="badge bg-danger px-2 py-1">Failed</span>
               {% endif %}
             </td>
-            <td class="text-muted small">{{ attempt.completed_at|date:"M d, Y" }}<br>{{ attempt.completed_at|time:"H:i" }}</td>
+            <td class="text-muted small">{{ attempt.completed_at|date:"M d, Y H:i" }}</td>
+            <td>
+              <a href="{% url 'quizzes:quiz_result' attempt.pk %}" class="btn btn-sm btn-outline-primary">
+                <i class="fa-solid fa-eye"></i>
+              </a>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -117,13 +178,39 @@
 
   {% else %}
   <div class="text-center py-5">
-    <i class="bi bi-clipboard-x display-1 text-muted"></i>
-    <h4 class="mt-3 text-muted">No attempts yet</h4>
-    <p class="text-muted">Students haven't taken this quiz yet.</p>
-    <a href="{% url 'quizzes:quiz_detail' quiz.pk %}" class="btn btn-primary mt-2">
-      <i class="bi bi-arrow-left me-1"></i>Back to Quiz
-    </a>
+    <i class="fa-solid fa-clipboard-question fa-4x text-muted mb-3"></i>
+    <h4 class="text-muted">No attempts yet</h4>
+    <p class="text-muted">Launch a live quiz session or let enrolled students take this quiz to view analytics.</p>
   </div>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if question_stats %}
+<script>
+(function() {
+  const stats = {{ question_stats_json|safe }};
+  const ctx = document.getElementById('teacherAccuracyChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: stats.map(s => 'Q' + s.order),
+      datasets: [{
+        label: 'Accuracy %',
+        data: stats.map(s => s.accuracy),
+        backgroundColor: stats.map(s => s.accuracy >= 70 ? '#16a34a' : (s.accuracy >= 40 ? '#eab308' : '#dc2626')),
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, max: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}

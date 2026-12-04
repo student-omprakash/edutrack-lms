@@ -1,6 +1,14 @@
+import secrets
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from courses.models import Course
+
+
+def generate_session_code():
+    """Generate a readable 6-character uppercase room code for live quizzes."""
+    alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    return ''.join(secrets.choice(alphabet) for _ in range(6))
 
 
 class Quiz(models.Model):
@@ -13,6 +21,43 @@ class Quiz(models.Model):
 
     def __str__(self):
         return self.title
+
+    def total_marks(self):
+        return sum(q.marks for q in self.questions.all())
+
+
+class LiveQuizSession(models.Model):
+    STATUS_LIVE = 'live'
+    STATUS_ENDED = 'ended'
+    STATUS_CHOICES = [
+        (STATUS_LIVE, 'Live'),
+        (STATUS_ENDED, 'Ended'),
+    ]
+
+    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name='live_sessions')
+    host = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='hosted_live_quizzes',
+    )
+    session_code = models.CharField(max_length=8, unique=True, default=generate_session_code)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_LIVE)
+    started_at = models.DateTimeField(auto_now_add=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f"{self.quiz.title} [{self.session_code}]"
+
+    def save(self, *args, **kwargs):
+        if not self.session_code:
+            code = generate_session_code()
+            while LiveQuizSession.objects.filter(session_code=code).exists():
+                code = generate_session_code()
+            self.session_code = code
+        super().save(*args, **kwargs)
 
 
 class Question(models.Model):
@@ -48,18 +93,41 @@ class QuizAttempt(models.Model):
         on_delete=models.CASCADE,
         related_name='quiz_attempts'
     )
+    live_session = models.ForeignKey(
+        LiveQuizSession,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='attempts',
+    )
     score = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     total_marks = models.PositiveIntegerField(default=0)
+    time_taken_seconds = models.PositiveIntegerField(default=0)
+    auto_submitted = models.BooleanField(default=False)
     started_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     def percentage(self):
         if self.total_marks == 0:
             return 0
-        return round((self.score / self.total_marks) * 100, 2)
+        return round((float(self.score) / self.total_marks) * 100, 2)
 
     def passed(self):
         return self.percentage() >= self.quiz.pass_mark
+
+    def remaining_seconds(self):
+        """Return server-computed remaining seconds before the quiz timer expires."""
+        if self.completed_at is not None:
+            return 0
+        total_seconds = self.quiz.time_limit * 60
+        elapsed = (timezone.now() - self.started_at).total_seconds()
+        return max(0, int(total_seconds - elapsed))
+
+    def duration_display(self):
+        """Format completion duration cleanly as e.g. '2m 15s' or '42s'."""
+        secs = self.time_taken_seconds or 0
+        mins, rem = divmod(secs, 60)
+        return f"{mins}m {rem}s" if mins else f"{rem}s"
 
 
 class QuizAnswer(models.Model):

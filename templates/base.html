@@ -78,6 +78,11 @@
                             </a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link text-info" href="{% url 'quizzes:join_live_quiz' %}">
+                                <i class="fa-solid fa-tower-broadcast me-1"></i> Live Quiz
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link" href="{% url 'academics:overview' %}">
                                 <i class="fa-solid fa-building-columns me-1"></i> Academics
                             </a>
@@ -104,6 +109,7 @@
                                 </a>
                                 <ul class="dropdown-menu shadow-sm border-0">
                                     <li><a class="dropdown-item" href="{% url 'courses:course_create' %}"><i class="fa-solid fa-plus text-primary me-2"></i>Create Course</a></li>
+                                    <li><a class="dropdown-item" href="{% url 'quizzes:create_quiz_hub' %}"><i class="fa-solid fa-circle-question text-danger me-2"></i>Create Quiz</a></li>
                                     <li><a class="dropdown-item" href="{% url 'courses:course_list' %}"><i class="fa-solid fa-layer-group text-info me-2"></i>My Teaching Courses</a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item" href="{% url 'academics:attendance_report' %}"><i class="fa-solid fa-clipboard-user text-warning me-2"></i>Class Attendance</a></li>

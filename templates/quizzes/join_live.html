@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Join Live Quiz — Smart LMS{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-lg mb-4" style="border-radius: 18px; overflow: hidden;">
+        <div class="card-header text-white text-center py-4 border-0"
+             style="background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);">
+          <i class="fa-solid fa-tower-broadcast fa-2x mb-2"></i>
+          <h3 class="fw-bold mb-1">Join Live Quiz Session</h3>
+          <p class="mb-0 text-white-75 small">Enter the 6-character code shared by your instructor.</p>
+        </div>
+        <div class="card-body p-4 p-md-5">
+          <form method="post">
+            {% csrf_token %}
+            <div class="mb-4">
+              <label for="session_code" class="form-label fw-semibold">Room / Session Code</label>
+              <input type="text"
+                     id="session_code"
+                     name="session_code"
+                     value="{{ prefill_code }}"
+                     maxlength="8"
+                     required
+                     autocomplete="off"
+                     placeholder="e.g. K7M9P2"
+                     class="form-control form-control-lg text-center fw-bold text-uppercase"
+                     style="letter-spacing: 6px; font-size: 1.8rem;">
+            </div>
+            <div class="d-grid">
+              <button type="submit" class="btn btn-primary btn-lg fw-bold py-3 shadow-sm">
+                <i class="fa-solid fa-right-to-bracket me-2"></i> Enter Live Quiz
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {% if active_sessions %}
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0">
+            <i class="fa-solid fa-bolt text-danger me-2"></i>Active Live Quizzes Now
+          </h6>
+          <span class="badge bg-danger">{{ active_sessions|length }} Live</span>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for s in active_sessions %}
+          <form method="post" class="list-group-item d-flex justify-content-between align-items-center gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="session_code" value="{{ s.session_code }}">
+            <div>
+              <div class="fw-bold">{{ s.quiz.title }}</div>
+              <small class="text-muted">{{ s.quiz.course.title }} &bull; Code: <code>{{ s.session_code }}</code> &bull; {{ s.quiz.time_limit }}m</small>
+            </div>
+            <button type="submit" class="btn btn-sm btn-success fw-semibold px-3">
+              <i class="fa-solid fa-play me-1"></i> Join
+            </button>
+          </form>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -70,6 +70,9 @@
                 <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 px-3 py-2 fw-bold">
                   <i class="fa-solid fa-circle-check me-1"></i> Currently Enrolled
                 </span>
+                <a href="{% url 'courses:course_certificate' course.pk %}" class="btn btn-outline-primary fw-semibold">
+                  <i class="fa-solid fa-certificate me-1"></i> Completion Certificate
+                </a>
               {% else %}
                 <button type="button" class="btn btn-primary btn-lg shadow-sm" id="ajaxEnrollBtn" onclick="handleAjaxEnroll({{ course.pk }})">
                   <i class="fa-solid fa-user-plus me-1"></i> Enroll Now &mdash; Free

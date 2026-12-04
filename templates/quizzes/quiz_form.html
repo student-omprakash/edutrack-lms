@@ -6,20 +6,34 @@
     <div class="col-md-8 col-lg-6">
       <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb">
+          {% if course %}
           <li class="breadcrumb-item"><a href="{% url 'courses:course_detail' course.pk %}">{{ course.title }}</a></li>
+          {% else %}
+          <li class="breadcrumb-item"><a href="{% url 'quizzes:quiz_list' %}">Quizzes</a></li>
+          {% endif %}
           <li class="breadcrumb-item active">Create Quiz</li>
         </ol>
       </nav>
 
       <div class="card shadow-sm border-0">
         <div class="card-header bg-primary text-white">
-          <h4 class="mb-0"><i class="bi bi-patch-question-fill me-2"></i>
+          <h4 class="mb-0"><i class="fa-solid fa-circle-question me-2"></i>
             {% if form.instance.pk %}Edit Quiz{% else %}Create New Quiz{% endif %}
           </h4>
         </div>
         <div class="card-body p-4">
           <form method="post" novalidate>
             {% csrf_token %}
+            {% if courses %}
+            <div class="mb-3">
+              <label for="course_id" class="form-label fw-semibold">Course</label>
+              <select name="course_id" id="course_id" class="form-select" required>
+                {% for c in courses %}
+                <option value="{{ c.pk }}">{{ c.title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% endif %}
             {% for field in form %}
             <div class="mb-3">
               <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
@@ -34,23 +48,16 @@
             {% endfor %}
             <div class="d-flex gap-2 mt-4">
               <button type="submit" class="btn btn-primary flex-fill">
-                <i class="bi bi-check-circle me-1"></i>
+                <i class="fa-solid fa-check me-1"></i>
                 {% if form.instance.pk %}Save Changes{% else %}Create Quiz{% endif %}
               </button>
+              {% if course %}
               <a href="{% url 'courses:course_detail' course.pk %}" class="btn btn-outline-secondary">Cancel</a>
+              {% else %}
+              <a href="{% url 'quizzes:quiz_list' %}" class="btn btn-outline-secondary">Cancel</a>
+              {% endif %}
             </div>
           </form>
-        </div>
-      </div>
-
-      <div class="card mt-3 border-0 bg-light">
-        <div class="card-body">
-          <h6 class="fw-semibold mb-2"><i class="bi bi-info-circle me-1 text-primary"></i>Tips</h6>
-          <ul class="mb-0 small text-muted">
-            <li>Set a realistic time limit for the number of questions.</li>
-            <li>Pass mark is a percentage (e.g., 60 means students need 60% to pass).</li>
-            <li>After creating the quiz, you'll be taken to the question builder.</li>
-          </ul>
         </div>
       </div>
     </div>

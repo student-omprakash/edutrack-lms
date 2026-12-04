@@ -83,10 +83,20 @@
           <span class="badge bg-primary bg-opacity-10 text-primary mb-1">
             <i class="fa-solid fa-graduation-cap me-1"></i> {{ quiz.course.title }}
           </span>
+          {% if live_session %}
+          <span class="badge bg-danger ms-1 mb-1">
+            <i class="fa-solid fa-tower-broadcast me-1"></i> LIVE SESSION: {{ live_session.session_code }}
+          </span>
+          {% endif %}
           <h4 class="fw-bold mb-0 text-dark">{{ quiz.title }}</h4>
         </div>
         <div class="text-end">
-          <div class="small text-muted mb-1"><i class="fa-solid fa-stopwatch me-1 text-danger"></i> Time Left</div>
+          <div class="small text-muted mb-1">
+            <span id="autosave-status" class="badge bg-success-subtle text-success border me-2">
+              <i class="fa-solid fa-cloud-check me-1"></i> Ready
+            </span>
+            <i class="fa-solid fa-stopwatch me-1 text-danger"></i> Time Left
+          </div>
           <div class="timer-badge text-primary" id="timer">--:--</div>
         </div>
       </div>
@@ -105,9 +115,13 @@
     <!-- Quiz Form -->
     <form method="post" id="quiz-form">
       {% csrf_token %}
+      {% if live_session %}
+      <input type="hidden" name="session_code" value="{{ live_session.session_code }}">
+      {% endif %}
+      <input type="hidden" name="auto_submitted" id="auto-submitted-input" value="0">
       {% for question in questions %}
       <div class="question-card card shadow-sm border-0 mb-3 {% if forloop.first %}active{% endif %}"
-           data-index="{{ forloop.counter0 }}">
+           data-index="{{ forloop.counter0 }}" data-question-id="{{ question.pk }}">
         <div class="card-body p-4">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <span class="badge bg-primary px-3 py-2">Question {{ forloop.counter }} of {{ questions|length }}</span>
@@ -120,12 +134,13 @@
 
           <div class="d-flex flex-column gap-3 mb-2">
             {% for choice in question.choices.all %}
-            <label class="choice-option d-flex align-items-center gap-3 p-3 rounded-3" for="choice_{{ choice.pk }}">
+            <label class="choice-option d-flex align-items-center gap-3 p-3 rounded-3 {% if choice.pk in saved_choice_ids %}selected{% endif %}" for="choice_{{ choice.pk }}">
               <input type="{% if question.question_type == 'single' %}radio{% else %}checkbox{% endif %}"
                      class="form-check-input choice-input m-0 flex-shrink-0"
                      name="question_{{ question.pk }}"
                      id="choice_{{ choice.pk }}"
-                     value="{{ choice.pk }}">
+                     value="{{ choice.pk }}"
+                     {% if choice.pk in saved_choice_ids %}checked{% endif %}>
               <span class="choice-label-text flex-grow-1 fs-6">
                 {{ choice.text }}
               </span>
@@ -170,17 +185,23 @@
 (function() {
   const totalQ = {{ questions|length }};
   let currentQ = 0;
-  const timeLimitMs = {{ quiz.time_limit }} * 60 * 1000;
-  let endTime = Date.now() + timeLimitMs;
+  const remainingSecs = {{ remaining_seconds|default:60 }};
+  const autosaveUrl = "{% url 'quizzes:autosave_answer' attempt.pk %}";
+  const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  let endTime = Date.now() + (remainingSecs * 1000);
+  let submitted = false;
 
-  // 1. Timer Logic
+  // 1. Timer Logic (server-synchronized countdown)
   const timerEl = document.getElementById('timer');
   function updateTimer() {
+    if (submitted) return;
     const remaining = endTime - Date.now();
     if (remaining <= 0) {
+      submitted = true;
       timerEl.textContent = '00:00';
       timerEl.classList.add('timer-warning');
-      alert('Time is up! Submitting your answers automatically.');
+      document.getElementById('auto-submitted-input').value = '1';
+      clearInterval(timerInterval);
       document.getElementById('quiz-form').submit();
       return;
     }
@@ -196,6 +217,31 @@
   updateTimer();
   const timerInterval = setInterval(updateTimer, 1000);
 
+  function autosaveQuestion(card) {
+    if (!card) return;
+    const qId = card.getAttribute('data-question-id');
+    const checked = Array.from(card.querySelectorAll('.choice-input:checked')).map(el => el.value);
+    const statusEl = document.getElementById('autosave-status');
+    if (statusEl) {
+      statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Saving...';
+    }
+    fetch(autosaveUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken
+      },
+      body: JSON.stringify({ question_id: qId, choice_ids: checked })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok && statusEl) {
+        statusEl.innerHTML = '<i class="fa-solid fa-check me-1"></i> Saved';
+      }
+    })
+    .catch(() => {});
+  }
+
   // 2. Choice Selection Logic
   window.selectChoice = function(choiceId) {
     const input = document.getElementById('choice_' + choiceId);
@@ -208,7 +254,7 @@
     handleRadioCheck(input);
   };
 
-  window.handleRadioCheck = function(input) {
+  window.handleRadioCheck = function(input, skipAutosave) {
     const card = input.closest('.question-card');
     if (card) {
       card.querySelectorAll('.choice-option').forEach(opt => {
@@ -219,6 +265,9 @@
           opt.classList.remove('selected');
         }
       });
+      if (!skipAutosave) {
+        autosaveQuestion(card);
+      }
     }
     updateAnsweredSummary();
   };
@@ -305,8 +354,9 @@
 
   // Initial call
   goTo(0);
+  updateAnsweredSummary();
   document.querySelectorAll('.choice-input:checked').forEach(input => {
-    handleRadioCheck(input);
+    handleRadioCheck(input, true);
   });
 })();
 </script>

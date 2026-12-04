@@ -216,3 +216,42 @@ def my_courses(request):
     else:
         enrollments = Enrollment.objects.filter(student=request.user).select_related('course')
         return render(request, 'courses/my_courses.html', {'enrollments': enrollments, 'is_teacher': False})
+
+
+@login_required
+def course_certificate(request, pk):
+    """Generate a verifiable course completion certificate & performance transcript."""
+    from quizzes.models import QuizAttempt
+    course = get_object_or_404(Course, pk=pk, is_active=True)
+    is_enrolled = Enrollment.objects.filter(student=request.user, course=course).exists()
+    if not is_enrolled and course.teacher != request.user and not request.user.is_staff:
+        messages.error(request, 'Enroll in this course to view your completion certificate.')
+        return redirect('courses:course_detail', pk=pk)
+
+    total_lessons = course.lessons.count()
+    completed_lessons = LessonProgress.objects.filter(
+        student=request.user, lesson__course=course, completed=True
+    ).count()
+    progress_pct = int((completed_lessons / total_lessons) * 100) if total_lessons > 0 else 100
+
+    course_attempts = QuizAttempt.objects.filter(
+        student=request.user, quiz__course=course, completed_at__isnull=False
+    )
+    quiz_avg = (
+        round(sum(a.percentage() for a in course_attempts) / course_attempts.count(), 1)
+        if course_attempts.exists() else None
+    )
+    certificate_id = f"EDU-{course.pk:03d}-{request.user.pk:04d}"
+
+    return render(request, 'courses/certificate.html', {
+        'course': course,
+        'student_user': request.user,
+        'total_lessons': total_lessons,
+        'completed_lessons': completed_lessons,
+        'progress_pct': progress_pct,
+        'is_completed': progress_pct >= 100,
+        'quiz_avg': quiz_avg,
+        'quiz_count': course_attempts.count(),
+        'certificate_id': certificate_id,
+        'issued_date': timezone.now(),
+    })

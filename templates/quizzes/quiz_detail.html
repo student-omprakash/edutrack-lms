@@ -39,11 +39,27 @@
             <i class="fa-solid fa-play me-2"></i> Start / Take Quiz
           </a>
           {% if request.user.is_teacher %}
+            {% if active_live_session %}
+              <a href="{% url 'quizzes:live_quiz_host' active_live_session.session_code %}" class="btn btn-danger btn-sm fw-bold">
+                <i class="fa-solid fa-tower-broadcast me-1"></i> Open Live Session ({{ active_live_session.session_code }})
+              </a>
+            {% else %}
+              <form method="post" action="{% url 'quizzes:host_live_quiz' quiz.pk %}" class="d-grid">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm fw-semibold">
+                  <i class="fa-solid fa-tower-broadcast me-1"></i> Host Live Quiz Session
+                </button>
+              </form>
+            {% endif %}
             <a href="{% url 'quizzes:add_question' quiz.pk %}" class="btn btn-outline-primary btn-sm">
               <i class="fa-solid fa-plus me-1"></i> Add Questions
             </a>
             <a href="{% url 'quizzes:quiz_results_teacher' quiz.pk %}" class="btn btn-outline-success btn-sm">
-              <i class="fa-solid fa-chart-column me-1"></i> All Student Results
+              <i class="fa-solid fa-chart-column me-1"></i> All Student Results & CSV
+            </a>
+          {% else %}
+            <a href="{% url 'quizzes:leaderboard' %}" class="btn btn-outline-warning text-dark btn-sm">
+              <i class="fa-solid fa-trophy me-1"></i> View Leaderboard
             </a>
           {% endif %}
         </div>

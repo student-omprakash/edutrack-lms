@@ -1,0 +1,242 @@
+{% extends 'base.html' %}
+{% block title %}Live Quiz Host — {{ quiz.title }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <!-- Top Join Banner -->
+  <div class="card border-0 shadow-sm text-white mb-4"
+       style="background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 55%, #4f46e5 100%); border-radius: 16px;">
+    <div class="card-body p-4 p-lg-5">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            {% if session.status == 'live' %}
+              <span class="badge bg-danger px-3 py-2 rounded-pill fw-bold" id="session-status-badge">
+                <i class="fa-solid fa-circle fa-beat-fade me-1"></i> LIVE SESSION ACTIVE
+              </span>
+            {% else %}
+              <span class="badge bg-secondary px-3 py-2 rounded-pill fw-bold" id="session-status-badge">
+                <i class="fa-solid fa-flag-checkered me-1"></i> SESSION ENDED
+              </span>
+            {% endif %}
+            <span class="badge bg-light text-dark px-3 py-2 rounded-pill">
+              {{ quiz.course.title }}
+            </span>
+          </div>
+          <h2 class="fw-bold mb-2">{{ quiz.title }}</h2>
+          <p class="text-white-50 mb-3">
+            Students can join immediately via <strong>Quizzes &rarr; Join Live Quiz</strong> or directly at:
+            <code class="text-warning">{{ join_url }}</code>
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-light text-primary fw-semibold" onclick="copyJoinLink()">
+              <i class="fa-solid fa-copy me-1"></i> Copy Join Link
+            </button>
+            <a href="{% url 'quizzes:quiz_results_teacher' quiz.pk %}" class="btn btn-outline-light fw-semibold">
+              <i class="fa-solid fa-chart-column me-1"></i> Full Quiz Analytics
+            </a>
+            {% if session.status == 'live' %}
+            <form method="post" action="{% url 'quizzes:end_live_quiz' session.session_code %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger fw-semibold"
+                      onclick="return confirm('End this live session and auto-submit any open student attempts?');">
+                <i class="fa-solid fa-stop me-1"></i> End Live Session
+              </button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        <div class="col-lg-5 text-center">
+          <div class="bg-white text-dark rounded-4 p-4 shadow">
+            <div class="text-uppercase small fw-bold text-muted mb-1">Live Quiz Join Code</div>
+            <div class="display-3 fw-bolder text-primary" style="letter-spacing: 8px;">{{ session.session_code }}</div>
+            <div class="small text-muted mt-1">
+              <i class="fa-solid fa-clock me-1"></i> {{ quiz.time_limit }} min &bull; Pass: {{ quiz.pass_mark }}%
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real-Time KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center p-3 h-100">
+        <div class="fs-2 fw-bold text-primary" id="stat-joined">0</div>
+        <div class="text-muted small">Joined</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center p-3 h-100">
+        <div class="fs-2 fw-bold text-warning" id="stat-in-progress">0</div>
+        <div class="text-muted small">Taking Now</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center p-3 h-100">
+        <div class="fs-2 fw-bold text-success" id="stat-submitted">0</div>
+        <div class="text-muted small">Submitted</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm text-center p-3 h-100">
+        <div class="fs-2 fw-bold text-info" id="stat-avg">0%</div>
+        <div class="text-muted small">Live Avg Score (Pass Rate: <span id="stat-pass-rate">0%</span>)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Live Scoreboard -->
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h5 class="fw-bold mb-0">
+            <i class="fa-solid fa-ranking-star text-primary me-2"></i>Live Scoreboard
+          </h5>
+          <span class="badge bg-success-subtle text-success border" id="sync-indicator">
+            <i class="fa-solid fa-rotate fa-spin me-1"></i> Auto-updating (3s)
+          </span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Rank</th>
+                <th>Student</th>
+                <th>Status</th>
+                <th>Score</th>
+                <th>Time</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="scoreboard-body">
+              <tr>
+                <td colspan="6" class="text-center py-4 text-muted">
+                  Waiting for students to join with code <strong>{{ session.session_code }}</strong>...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Per-Question Accuracy Chart -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white py-3">
+          <h5 class="fw-bold mb-0">
+            <i class="fa-solid fa-chart-bar text-success me-2"></i>Question Accuracy (%)
+          </h5>
+        </div>
+        <div class="card-body">
+          <div style="height: 260px;">
+            <canvas id="questionAccuracyChart"></canvas>
+          </div>
+          <div id="question-breakdown" class="mt-3 small"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  const apiUrl = "{% url 'quizzes:api_live_status' session.session_code %}";
+  const joinUrl = "{{ join_url|escapejs }}";
+  let chart = null;
+
+  window.copyJoinLink = function() {
+    navigator.clipboard.writeText(joinUrl).then(() => {
+      alert("Join URL copied: " + joinUrl);
+    });
+  };
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, s => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[s]));
+  }
+
+  function renderData(data) {
+    document.getElementById('stat-joined').textContent = data.joined_count;
+    document.getElementById('stat-in-progress').textContent = data.in_progress_count;
+    document.getElementById('stat-submitted').textContent = data.submitted_count;
+    document.getElementById('stat-avg').textContent = data.avg_pct + '%';
+    document.getElementById('stat-pass-rate').textContent = data.pass_rate + '%';
+
+    const tbody = document.getElementById('scoreboard-body');
+    if (!data.scoreboard.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No participants yet. Share code <strong>{{ session.session_code }}</strong>!</td></tr>';
+    } else {
+      tbody.innerHTML = data.scoreboard.map(row => {
+        const rankBadge = row.rank ? `#${row.rank}` : '<span class="text-muted">—</span>';
+        const statusBadge = row.status === 'Submitted'
+          ? (row.passed
+              ? '<span class="badge bg-success">Passed</span>'
+              : '<span class="badge bg-danger">Failed</span>')
+          : `<span class="badge bg-warning text-dark">${escapeHtml(row.status)}</span>`;
+        const scoreCell = row.rank
+          ? `<strong>${row.score}</strong> / ${row.total_marks} <small class="text-muted">(${row.percentage}%)</small>`
+          : '<span class="text-muted">Live...</span>';
+        const actionCell = row.rank
+          ? `<a href="/quizzes/result/${row.attempt_id}/" class="btn btn-sm btn-outline-primary">Review</a>`
+          : '';
+        return `<tr>
+          <td class="fw-bold">${rankBadge}</td>
+          <td><div class="fw-semibold">${escapeHtml(row.full_name)}</div><small class="text-muted">@${escapeHtml(row.username)}</small></td>
+          <td>${statusBadge}</td>
+          <td>${scoreCell}</td>
+          <td class="small text-muted">${escapeHtml(row.time_taken)}</td>
+          <td>${actionCell}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    const qStats = data.question_stats || [];
+    const labels = qStats.map(q => 'Q' + q.order);
+    const values = qStats.map(q => q.accuracy);
+
+    const ctx = document.getElementById('questionAccuracyChart').getContext('2d');
+    if (chart) {
+      chart.data.labels = labels;
+      chart.data.datasets[0].data = values;
+      chart.update();
+    } else {
+      chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Accuracy %',
+            data: values,
+            backgroundColor: '#4f46e5',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, max: 100 } },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+  }
+
+  function poll() {
+    fetch(apiUrl)
+      .then(r => r.json())
+      .then(renderData)
+      .catch(() => {});
+  }
+
+  poll();
+  setInterval(poll, 3000);
+})();
+</script>
+{% endblock %}

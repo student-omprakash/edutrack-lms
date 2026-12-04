@@ -14,6 +14,7 @@ urlpatterns = [
     path('<int:pk>/enroll/', views.enroll_course, name='enroll'),
     path('<int:course_pk>/add-lesson/', views.add_lesson, name='add_lesson'),
     path('lesson/<int:lesson_pk>/complete/', views.mark_lesson_complete, name='mark_complete'),
+    path('<int:pk>/certificate/', views.course_certificate, name='course_certificate'),
     path('my-courses/', views.my_courses, name='my_courses'),
 
     # Async APIs
